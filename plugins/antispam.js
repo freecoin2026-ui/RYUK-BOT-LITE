@@ -54,14 +54,7 @@ export default {
       await sock.sendMessage(chatId, { delete: item.key }).catch(() => {});
     }
     await sock.groupParticipantsUpdate(chatId, [sender], "remove").catch(() => {});
-    await sock.sendMessage(chatId, {
-      text: box("Anti-Spam Activado", [
-        `Infractor: @${sender.split("@")[0]}`,
-        `Motivo: ${stickerCount >= MAX_STICKERS ? "Rafaga de stickers" : "Flood de mensajes"}`,
-        "Accion: Limpieza y expulsion."
-      ]),
-      mentions: [sender]
-    }).catch(() => {});
+    
     return true;
   }
 };

@@ -23,9 +23,6 @@ export default {
     }
 
     await sock.groupParticipantsUpdate(chatId, [target], "remove").catch(() => {});
-    await sock.sendMessage(chatId, {
-      text: box("Usuario Expulsado", [`Objetivo: @${target.split("@")[0]}`, `Por: @${sender.split("@")[0]}`]),
-      mentions: [target, sender]
-    }, { quoted: msg });
+    
   }
 };

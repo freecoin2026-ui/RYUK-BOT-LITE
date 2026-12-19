@@ -36,10 +36,7 @@ export default {
 
     await sock.sendMessage(chatId, { delete: msg.key }).catch(() => {});
     await sock.groupParticipantsUpdate(chatId, [sender], "remove").catch(() => {});
-    await sock.sendMessage(chatId, {
-      text: box("Anti-Link Activado", [`Infractor: @${sender.split("@")[0]}`, "Accion: Mensaje eliminado y expulsado."]),
-      mentions: [sender]
-    }).catch(() => {});
+    
     return true;
   }
 };
