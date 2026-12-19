@@ -22,9 +22,15 @@ const ask = (q) => new Promise((res) => {
   rl.question(q, (ans) => { rl.close(); res(ans.trim()); });
 });
 
+let cachedPhone = "";
+
 async function startRyuk() {
   const { state, saveCreds } = await useMultiFileAuthState("/root/RYUK-BOT/auth_info");
   const { version } = await fetchLatestBaileysVersion();
+
+  if (!state.creds.registered && !cachedPhone) {
+    cachedPhone = (await ask("\n🍎 Ingresa el numero de WhatsApp para RYUK-BOT (ej. 5939XXXXXXXX): ")).replace(/\D/g, "");
+  }
 
   const sock = makeWASocket({
     version,
@@ -37,15 +43,23 @@ async function startRyuk() {
     markOnlineOnConnect: false
   });
 
-  if (!sock.authState.creds.registered) {
-    const phone = await ask("\n🍎 Ingresa el numero de WhatsApp para RYUK-BOT (ej. 5939XXXXXXXX): ");
-    const code = await sock.requestPairingCode(phone.replace(/\D/g, ""));
-    console.log(`\n🔑 CODIGO DE VINCULACION RYUK-BOT: ${code}\n`);
-  }
+  let pairingRequested = false;
 
   sock.ev.on("creds.update", saveCreds);
 
-  sock.ev.on("connection.update", ({ connection, lastDisconnect }) => {
+  sock.ev.on("connection.update", async ({ connection, lastDisconnect }) => {
+    if (connection === "connecting" && !state.creds.registered && !pairingRequested && cachedPhone) {
+      pairingRequested = true;
+      setTimeout(async () => {
+        try {
+          const code = await sock.requestPairingCode(cachedPhone);
+          console.log(`\n🔑 CODIGO DE VINCULACION RYUK-BOT: ${code}\n`);
+        } catch (err) {
+          console.error("⚠️ Reintentando codigo de vinculacion:", err?.message || err);
+        }
+      }, 2000);
+    }
+
     if (connection === "open") {
       console.log(`🍎 [RYUK-BOT LITE] Conectado y blindado (${plugins.length} modulos activos).`);
     } else if (connection === "close") {
