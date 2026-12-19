@@ -30,8 +30,7 @@ export default {
 
   async onMessage(sock, msg, { chatId, sender, isSticker }) {
     if (!chatId.endsWith("@g.us") || isOwner(sender)) return false;
-    const db = readDB("antispam.json");
-    if (!db[chatId]) return false;
+    if (!readDB("antispam.json")[chatId]) return false;
 
     const now = Date.now();
     const key = `${chatId}:${sender}`;
@@ -40,21 +39,16 @@ export default {
     tracker.set(key, list);
 
     const stickerCount = list.filter((e) => e.isSticker).length;
-    const isFlood = stickerCount >= MAX_STICKERS || list.length >= MAX_MSGS;
-    if (!isFlood) return false;
+    if (stickerCount < MAX_STICKERS && list.length < MAX_MSGS) return false;
 
-    const { isBotAdmin, isUserAdmin } = await getGroupRoles(sock, chatId, sender);
-    if (isUserAdmin || !isBotAdmin) {
-      tracker.delete(key);
-      return false;
-    }
-
+    const { isBotAdmin, isUserAdmin, resolvedUserJid } = await getGroupRoles(sock, chatId, sender);
     tracker.delete(key);
-    for (const item of list) {
-      await sock.sendMessage(chatId, { delete: item.key }).catch(() => {});
-    }
-    await sock.groupParticipantsUpdate(chatId, [sender], "remove").catch(() => {});
-    
+    if (isUserAdmin || !isBotAdmin) return false;
+
+    await Promise.allSettled([
+      ...list.map((item) => sock.sendMessage(chatId, { delete: item.key })),
+      sock.groupParticipantsUpdate(chatId, [resolvedUserJid], "remove")
+    ]);
     return true;
   }
 };
