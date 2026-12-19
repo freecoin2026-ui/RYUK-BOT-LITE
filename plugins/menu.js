@@ -1,14 +1,34 @@
+import fs from "node:fs";
 import { box } from "../lib/security2026.js";
+
+let _cachedRyukThumb = null;
+async function getVerticalRyukThumb(sock) {
+  if (_cachedRyukThumb) return _cachedRyukThumb;
+  const { prepareWAMessageMedia } = await import("@whiskeysockets/baileys");
+  const imgBuf = fs.readFileSync("assets/ryuk.jpg");
+  const media = await prepareWAMessageMedia(
+    { image: imgBuf },
+    { upload: sock.waUploadToServer, mediaTypeOverride: "thumbnail-link" }
+  );
+  if (media?.imageMessage) {
+    media.imageMessage.height = 1280;
+    media.imageMessage.width = 720;
+    _cachedRyukThumb = media.imageMessage;
+  }
+  return _cachedRyukThumb;
+}
 
 export default {
   command: "menu",
   aliases: ["help", "ryuk"],
   async handler(sock, msg, args, { chatId, sender }) {
+    const linkUrl = "https://wa.me";
     const info = box("Info", [
       "Me: Ryuk",
       "Prefix: !",
       "Version: 1.0.0",
-      `Usuario: @${sender.split("@")[0]}`
+      `Usuario: @${sender.split("@")[0]}`,
+      `Owner: ${linkUrl}`
     ]);
 
     const menu = box("Menu", [
@@ -17,10 +37,30 @@ export default {
       "!kick @usuario"
     ]);
 
-    await sock.sendMessage(
-      chatId,
-      { text: `${info}\n\n${menu}`, mentions: [sender] },
-      { quoted: msg }
-    );
+    const fullText = `${info}\n\n${menu}`;
+
+    try {
+      const hqThumb = fs.existsSync("assets/ryuk.jpg") ? await getVerticalRyukThumb(sock) : undefined;
+      const smallThumb = fs.existsSync("assets/ryuk_vthumb.jpg") ? fs.readFileSync("assets/ryuk_vthumb.jpg") : undefined;
+      await sock.sendMessage(
+        chatId,
+        {
+          text: fullText,
+          mentions: [sender],
+          linkPreview: {
+            "canonical-url": linkUrl,
+            "matched-text": linkUrl,
+            title: "𝐴𝑒𝑣𝑢𝑚𝐵𝑒𝑓𝑒ℎ𝑙𝑠ℎ𝑎𝑏𝑒𝑟",
+            description: "© All rights reserved",
+            previewType: 0,
+            ...(smallThumb ? { jpegThumbnail: smallThumb } : {}),
+            ...(hqThumb ? { highQualityThumbnail: hqThumb } : {})
+          }
+        },
+        { quoted: msg }
+      );
+    } catch {
+      await sock.sendMessage(chatId, { text: fullText, mentions: [sender] }, { quoted: msg });
+    }
   }
 };
