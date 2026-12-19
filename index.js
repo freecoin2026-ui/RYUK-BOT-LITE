@@ -12,7 +12,7 @@ import { unwrapMessage, isOwner } from "./lib/security2026.js";
 const logger = pino({ level: "silent" });
 const plugins = [];
 
-for (const f of fs.readdirSync("/root/RYUK-BOT/plugins").filter((x) => x.endsWith(".js"))) {
+for (const f of fs.readdirSync("./plugins").filter((x) => x.endsWith(".js"))) {
   const mod = await import(`./plugins/${f}`);
   if (mod.default) plugins.push(mod.default);
 }
@@ -25,7 +25,7 @@ const ask = (q) => new Promise((res) => {
 let cachedPhone = "";
 
 async function startRyuk() {
-  const { state, saveCreds } = await useMultiFileAuthState("/root/RYUK-BOT/auth_info");
+  const { state, saveCreds } = await useMultiFileAuthState("./auth_info");
   const { version } = await fetchLatestBaileysVersion();
 
   if (!state.creds.registered && !cachedPhone) {
@@ -67,7 +67,7 @@ async function startRyuk() {
       if (code !== DisconnectReason.loggedOut) {
         setTimeout(startRyuk, 3000);
       } else {
-        console.log("❌ Sesion cerrada. Borra /root/RYUK-BOT/auth_info para vincular de nuevo.");
+        console.log("❌ Sesion cerrada. Borra ./auth_info para vincular de nuevo.");
       }
     }
   });
