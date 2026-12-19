@@ -1,30 +1,25 @@
-import { box, OWNER_LINK, readDB } from "../lib/security2026.js";
+import { box } from "../lib/security2026.js";
 
 export default {
   command: "menu",
   aliases: ["help", "ryuk"],
   async handler(sock, msg, args, { chatId, sender }) {
-    const isGroup = chatId.endsWith("@g.us");
-    const al = isGroup ? Boolean(readDB("antilink.json")[chatId]) : false;
-    const as = isGroup ? Boolean(readDB("antispam.json")[chatId]) : false;
-
-    const info = box("Ryuk Info", [
-      "Me: Ryuk-Bot Lite",
+    const info = box("Info", [
+      "Me: Ryuk",
       "Prefix: !",
-      "Modo: Guard Ultra-Ligero",
-      `Usuario: @${sender.split("@")[0]}`,
-      `Owner: ${OWNER_LINK}`
+      "Version: 1.0.0",
+      `Usuario: @${sender.split("@")[0]}`
     ]);
 
-    const cmds = box("Comandos Guard", [
-      `!antilink on/off (${al ? "ON" : "OFF"})`,
-      `!antispam on/off (${as ? "ON" : "OFF"})`,
-      "!kick @usuario (o responder)"
+    const menu = box("Menu", [
+      "!antilink on/off",
+      "!antispam on/off",
+      "!kick @usuario"
     ]);
 
     await sock.sendMessage(
       chatId,
-      { text: `${info}\n\n${cmds}`, mentions: [sender] },
+      { text: `${info}\n\n${menu}`, mentions: [sender] },
       { quoted: msg }
     );
   }
