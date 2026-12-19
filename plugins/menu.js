@@ -22,7 +22,7 @@ export default {
   command: "menu",
   aliases: ["help", "ryuk"],
   async handler(sock, msg, args, { chatId, sender }) {
-    const linkUrl = "https://wa.me";
+    const linkUrl = "https://wa.me/+593968205273";
     const info = box("Info", [
       "Me: Ryuk",
       "Prefix: !",
