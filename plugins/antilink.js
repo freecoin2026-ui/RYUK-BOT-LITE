@@ -1,4 +1,4 @@
-import { box, getGroupRoles, isOwner, readDB, writeDB } from "../lib/security2026.js";
+import { box, getGroupRoles, isOwner, readDB, writeDB, safeKickAndClean } from "../lib/security2026.js";
 
 const LINK_REGEX = /(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|discord\.gg\/)/i;
 
@@ -15,7 +15,7 @@ export default {
     if (opt === "on") {
       db[chatId] = true;
       writeDB("antilink.json", db);
-      return sock.sendMessage(chatId, { text: box("Anti-Link", ["Estado: ACTIVADO ✅", "Todo enlace no autorizado sera eliminado + expulsion."]) }, { quoted: msg });
+      return sock.sendMessage(chatId, { text: box("Anti-Link", ["Estado: ACTIVADO ✅", "Proteccion anti-raid activa."]) }, { quoted: msg });
     }
     if (opt === "off") {
       db[chatId] = false;
@@ -27,16 +27,13 @@ export default {
 
   async onMessage(sock, msg, { chatId, sender, text }) {
     if (!chatId.endsWith("@g.us") || !text || isOwner(sender)) return false;
-    const db = readDB("antilink.json");
-    if (!db[chatId]) return false;
+    if (!readDB("antilink.json")[chatId]) return false;
     if (!LINK_REGEX.test(text)) return false;
 
-    const { isBotAdmin, isUserAdmin } = await getGroupRoles(sock, chatId, sender);
+    const { isBotAdmin, isUserAdmin, resolvedUserJid } = await getGroupRoles(sock, chatId, sender);
     if (isUserAdmin || !isBotAdmin) return false;
 
-    await sock.sendMessage(chatId, { delete: msg.key }).catch(() => {});
-    await sock.groupParticipantsUpdate(chatId, [sender], "remove").catch(() => {});
-    
+    safeKickAndClean(sock, chatId, resolvedUserJid, [msg.key]);
     return true;
   }
 };

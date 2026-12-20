@@ -1,9 +1,19 @@
-import { box, getGroupRoles, isOwner, readDB, writeDB } from "../lib/security2026.js";
+import { box, getGroupRoles, isOwner, readDB, writeDB, safeKickAndClean } from "../lib/security2026.js";
 
 const tracker = new Map();
 const WINDOW_MS = 8000;
 const MAX_STICKERS = 4;
 const MAX_MSGS = 6;
+
+// Recoleccion periodica de memoria para evitar crecimiento infinito en grupos activos
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, list] of tracker.entries()) {
+    const fresh = list.filter((e) => now - e.ts < WINDOW_MS);
+    if (fresh.length) tracker.set(k, fresh);
+    else tracker.delete(k);
+  }
+}, 30000).unref();
 
 export default {
   command: "antispam",
@@ -45,10 +55,7 @@ export default {
     tracker.delete(key);
     if (isUserAdmin || !isBotAdmin) return false;
 
-    await Promise.allSettled([
-      ...list.map((item) => sock.sendMessage(chatId, { delete: item.key })),
-      sock.groupParticipantsUpdate(chatId, [resolvedUserJid], "remove")
-    ]);
+    safeKickAndClean(sock, chatId, resolvedUserJid, list.map((i) => i.key));
     return true;
   }
 };
