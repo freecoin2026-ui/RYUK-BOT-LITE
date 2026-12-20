@@ -91,6 +91,10 @@ async function startRyuk() {
       const isGroup = chatId.endsWith("@g.us");
       const botEnabled = !isGroup || Boolean(readDB("bot_groups.json")[chatId]);
 
+      if (isGroup && botEnabled) {
+        sock.readMessages([msg.key]).catch(() => {});
+      }
+
       if (botEnabled) {
         for (const p of plugins) {
           if (typeof p.onMessage === "function") {
