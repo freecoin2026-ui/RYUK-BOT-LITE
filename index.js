@@ -7,7 +7,7 @@ import makeWASocket, {
 import pino from "pino";
 import fs from "node:fs";
 import readline from "node:readline";
-import { unwrapMessage, isOwner } from "./lib/security2026.js";
+import { unwrapMessage, isOwner, readDB } from "./lib/security2026.js";
 
 const logger = pino({ level: "silent" });
 const plugins = [];
@@ -88,10 +88,15 @@ async function startRyuk() {
         ""
       ).trim();
 
-      for (const p of plugins) {
-        if (typeof p.onMessage === "function") {
-          const blocked = await p.onMessage(sock, msg, { chatId, sender, text, isSticker }).catch(() => false);
-          if (blocked) return;
+      const isGroup = chatId.endsWith("@g.us");
+      const botEnabled = !isGroup || Boolean(readDB("bot_groups.json")[chatId]);
+
+      if (botEnabled) {
+        for (const p of plugins) {
+          if (typeof p.onMessage === "function") {
+            const blocked = await p.onMessage(sock, msg, { chatId, sender, text, isSticker }).catch(() => false);
+            if (blocked) return;
+          }
         }
       }
 
@@ -99,6 +104,8 @@ async function startRyuk() {
       if (!isOwner(sender) && !isOwner(msg.key.participantAlt || "")) continue;
       const parts = text.slice(1).trim().split(/\s+/);
       const cmdName = (parts.shift() || "").toLowerCase();
+      if (!botEnabled && !["bot", "ryukbot", "estado"].includes(cmdName)) continue;
+
       const plugin = plugins.find((p) => p.command === cmdName || p.aliases?.includes(cmdName));
       if (plugin) {
         await plugin.handler(sock, msg, parts, { chatId, sender, text }).catch((e) => console.error("[RYUK]", e?.message));
