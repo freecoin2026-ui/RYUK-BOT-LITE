@@ -35,7 +35,8 @@ export default {
       "!bot on/off",
       "!antilink on/off",
       "!antispam on/off",
-      "!kick @usuario"
+      "!kick @usuario",
+      "!votekick @usuario"
     ]);
 
     const fullText = `${info}\n\n${menu}`;

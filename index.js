@@ -105,9 +105,10 @@ async function startRyuk() {
       }
 
       if (!text.startsWith("!")) continue;
-      if (!isOwner(sender) && !isOwner(msg.key.participantAlt || "")) continue;
       const parts = text.slice(1).trim().split(/\s+/);
       const cmdName = (parts.shift() || "").toLowerCase();
+      const isPublicVote = ["votekick", "vk", "votar", "si"].includes(cmdName);
+      if (!isPublicVote && !isOwner(sender) && !isOwner(msg.key.participantAlt || "")) continue;
       if (!botEnabled && !["bot", "ryukbot", "estado"].includes(cmdName)) continue;
 
       const plugin = plugins.find((p) => p.command === cmdName || p.aliases?.includes(cmdName));
