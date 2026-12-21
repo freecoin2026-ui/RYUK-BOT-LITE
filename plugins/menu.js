@@ -36,7 +36,9 @@ export default {
       "!antilink on/off",
       "!antispam on/off",
       "!kick @usuario",
-      "!votekick @usuario"
+      "!votekick @usuario",
+      "!fantasmas [dias]",
+      "!kickfantasmas [dias]"
     ]);
 
     const fullText = `${info}\n\n${menu}`;
