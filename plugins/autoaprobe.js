@@ -2,7 +2,7 @@ import { box, getGroupRoles, readDB, writeDB } from "../lib/security2026.js";
 
 const DB_FILE = "autoaprobe.json";
 const MIN_REQUESTS = 10;
-const CHECK_INTERVAL_MS = 20_000;
+const CHECK_INTERVAL_MS = 12_000;
 const processingGroups = new Set();
 
 function sleep(ms) {
@@ -74,6 +74,9 @@ function ensureBackgroundLoop(sock) {
 
 export default {
   command: "autoaprobe",
+  init(sock) {
+    ensureBackgroundLoop(sock);
+  },
   aliases: ["aprobe", "lote10", "autoaprobar"],
 
   async onMessage(sock, msg, { chatId }) {

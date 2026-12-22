@@ -61,6 +61,9 @@ async function startRyuk() {
     }
 
     if (connection === "open") {
+      for (const p of plugins) {
+        if (typeof p.init === "function") p.init(sock);
+      }
       console.log(`🍎 [RYUK-BOT LITE] Conectado y blindado (${plugins.length} modulos activos).`);
     } else if (connection === "close") {
       const code = lastDisconnect?.error?.output?.statusCode;
