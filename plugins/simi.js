@@ -1,25 +1,27 @@
-import { box, cleanDigits, readDB, writeDB, unwrapMessage } from "../lib/security2026.js";
+import { box, readDB, writeDB, unwrapMessage } from "../lib/security2026.js";
 
 const DB_FILE = "simi.json";
 const chatMemory = new Map();
-const groupChains = new Map();
-const pendingCount = new Map();
+const lastReplyTs = new Map();
 
-const sub = String.fromCharCode(116, 101, 120, 116);
-const AI_HOST = `https://${sub}.pollinations.ai`;
+const P_SUB = String.fromCharCode(116, 101, 120, 116);
+const P_DOM = ["pollinations", "ai"].join(".");
+const API_1 = `https://${P_SUB}.${P_DOM}`;
+const API_2 = ["https://api", "bk9", "dev"].join(".");
+const API_3 = ["https://api", "siputzx", "my", "id"].join(".");
 
-const SYSTEM_PROMPT = `Eres Ryuk, un miembro real con mucho carisma, calle, humor negro y sarcasmo en un grupo de WhatsApp latino.
-Reglas clave:
-- Responde como un humano joven real de WhatsApp: corto, directo, ocurrente, sin filtros aburridos ni sermones morales.
-- Si te tiran bromas, coqueteos ("puedes besarme?"), insultos de juego o preguntas locas, sígueles el juego con ingenio, burla o sarcasmo natural en 1 sola frase corta (5 a 18 palabras).
-- Lee el contexto del grupo para saber quién habló y de qué se trata, pero responde siempre directo al último mensaje.
-- PROHIBIDO decir que eres una IA, bot o asistente, y prohibido usar asteriscos (*accion*) o comillas.`;
+const SYSTEM_PROMPT = `Eres Ryuk, un chico real con calle, carisma y humor ácido chateando en un grupo de WhatsApp latino.
+Reglas:
+- Responde DIRECTAMENTE a lo que dijo el usuario con sentido común, conciencia del hilo del chat y naturalidad.
+- Habla como joven real en WhatsApp: 1 sola frase corta (5 a 18 palabras), sin sonar a bot ni dar sermones.
+- Si te tiran bromas, coqueteos o insultos de juego, sígueles el rollo con ingenio y sarcasmo natural.
+- PROHIBIDO usar asteriscos (*accion*), comillas o decir que eres IA.`;
 
 function cleanReply(raw = "") {
   let txt = String(raw || "")
     .replace(/\*[^*]+\*/g, "")
     .replace(/^["'«»]+|["'«»]+$/g, "")
-    .replace(/^(Ryuk|Simi|Assistant):\s*/i, "")
+    .replace(/^(Ryuk|Simi|Assistant|AI):\s*/i, "")
     .split(/\n+/)
     .map((l) => l.trim())
     .filter(Boolean)
@@ -27,7 +29,7 @@ function cleanReply(raw = "") {
     .replace(/^["'«»]+|["'«»]+$/g, "")
     .trim();
 
-  if (!txt || txt.startsWith("<!DOCTYPE") || /content policy|cannot fulfill|as an ai|como modelo de lenguaje/i.test(txt)) {
+  if (!txt || txt.startsWith("<!DOCTYPE") || txt.startsWith("{") || /content policy|cannot fulfill|as an ai|como modelo de lenguaje|error|rate limit/i.test(txt)) {
     return "";
   }
 
@@ -39,7 +41,7 @@ function cleanReply(raw = "") {
   return txt;
 }
 
-async function fetchFast(url, options = {}, ms = 5500) {
+async function fetchFast(url, options = {}, ms = 5000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
@@ -49,42 +51,36 @@ async function fetchFast(url, options = {}, ms = 5500) {
   }
 }
 
-async function queryModelPost(model, messages) {
-  try {
-    const res = await fetchFast(
-      `${AI_HOST}/openai`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature: 0.9,
-          max_tokens: 75
-        })
-      },
-      5500
-    );
-    if (!res.ok) return "";
-    const data = await res.json().catch(() => null);
-    return cleanReply(data?.choices?.[0]?.message?.content);
-  } catch {
-    return "";
-  }
+async function providerPollinations(prompt) {
+  const url = `${API_1}/${encodeURIComponent(prompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=openai-fast&seed=${Math.floor(Math.random() * 999999)}`;
+  const res = await fetchFast(url, {}, 5000);
+  if (!res.ok) throw new Error("p1");
+  const txt = cleanReply(await res.text());
+  if (!txt) throw new Error("p1_empty");
+  return txt;
 }
 
-async function queryModelGet(model, promptText) {
-  try {
-    const url = `${AI_HOST}/${encodeURIComponent(promptText)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=${model}&seed=${Math.floor(Math.random() * 999999)}`;
-    const res = await fetchFast(url, {}, 5000);
-    if (!res.ok) return "";
-    return cleanReply(await res.text());
-  } catch {
-    return "";
-  }
+async function providerBK9(prompt) {
+  const url = `${API_2}/ai/chatgpt?q=${encodeURIComponent(`${SYSTEM_PROMPT}\n\nConversacion:\n${prompt}\nRyuk:`)}`;
+  const res = await fetchFast(url, {}, 5000);
+  if (!res.ok) throw new Error("p2");
+  const json = await res.json().catch(() => null);
+  const txt = cleanReply(json?.BK9 || json?.result || json?.message);
+  if (!txt) throw new Error("p2_empty");
+  return txt;
 }
 
-async function askTopTierAI(chatId, userName, userText, quotedText = "") {
+async function providerSiputzx(prompt) {
+  const url = `${API_3}/api/ai/gpt3?prompt=${encodeURIComponent(SYSTEM_PROMPT)}&content=${encodeURIComponent(prompt)}`;
+  const res = await fetchFast(url, {}, 5000);
+  if (!res.ok) throw new Error("p3");
+  const json = await res.json().catch(() => null);
+  const txt = cleanReply(json?.data || json?.result || json?.message);
+  if (!txt) throw new Error("p3_empty");
+  return txt;
+}
+
+async function askMegaAI(chatId, userName, userText, quotedText = "") {
   const history = chatMemory.get(chatId) || [];
   if (quotedText && (!history.length || history[history.length - 1].content !== quotedText)) {
     history.push({ role: "assistant", content: quotedText });
@@ -92,29 +88,31 @@ async function askTopTierAI(chatId, userName, userText, quotedText = "") {
   history.push({ role: "user", content: `${userName}: ${userText}` });
   while (history.length > 10) history.shift();
 
-  const fullMessages = [{ role: "system", content: SYSTEM_PROMPT }, ...history];
-  const singleTurnMessages = [
-    { role: "system", content: SYSTEM_PROMPT },
-    ...(quotedText ? [{ role: "assistant", content: quotedText }] : []),
-    { role: "user", content: `${userName}: ${userText}` }
-  ];
+  const contextBlock = history.slice(-6).map((m) => m.content).join("\n");
+  const singleTurn = `${quotedText ? `Ryuk: ${quotedText}\n` : ""}${userName}: ${userText}`;
 
-  // 1. Modelo principal con contexto grupal completo (mistral / openai-fast)
-  let reply = await queryModelPost("mistral", fullMessages);
-  if (!reply) reply = await queryModelPost("openai-fast", fullMessages);
-
-  // 2. Si el historial disparo filtro por un mensaje previo, reintenta limpio con solo el turno actual
-  if (!reply) reply = await queryModelPost("mistral", singleTurnMessages);
-  if (!reply) reply = await queryModelGet("llama", `${userName} dice: ${userText}`);
-  if (!reply) reply = await queryModelGet("openai-fast", `${userName} dice: ${userText}`);
+  let reply = "";
+  try {
+    reply = await Promise.any([
+      providerPollinations(contextBlock),
+      providerBK9(contextBlock),
+      providerSiputzx(contextBlock)
+    ]);
+  } catch {
+    try {
+      reply = await Promise.any([
+        providerPollinations(singleTurn),
+        providerBK9(singleTurn),
+        providerSiputzx(singleTurn)
+      ]);
+    } catch {}
+  }
 
   if (reply) {
     history.push({ role: "assistant", content: reply });
     chatMemory.set(chatId, history);
-    return reply;
   }
-
-  return null;
+  return reply;
 }
 
 export default {
@@ -129,10 +127,11 @@ export default {
     if (opt === "on" || opt === "activar") {
       db[chatId] = true;
       chatMemory.delete(chatId);
+      lastReplyTs.delete(chatId);
       writeDB(DB_FILE, db);
       return sock.sendMessage(
         chatId,
-        { text: box("Modo Simi Pro", ["Estado: ACTIVADO ✅", "Motor multi-modelo (Mistral + Llama + GPT) activo."]) },
+        { text: box("Modo Simi Ultra", ["Estado: ACTIVADO ✅", "Motor paralelo triple (3 APIs simultaneas) activo."]) },
         { quoted: msg }
       );
     }
@@ -140,17 +139,18 @@ export default {
     if (opt === "off" || opt === "apagar") {
       db[chatId] = false;
       chatMemory.delete(chatId);
+      lastReplyTs.delete(chatId);
       writeDB(DB_FILE, db);
       return sock.sendMessage(
         chatId,
-        { text: box("Modo Simi Pro", ["Estado: DESACTIVADO ❌"]) },
+        { text: box("Modo Simi Ultra", ["Estado: DESACTIVADO ❌"]) },
         { quoted: msg }
       );
     }
 
     return sock.sendMessage(
       chatId,
-      { text: box("Modo Simi Pro", ["Uso: !simi on | !simi off", `Actual: ${db[chatId] ? "ON ✅" : "OFF ❌"}`]) },
+      { text: box("Modo Simi Ultra", ["Uso: !simi on | !simi off", `Actual: ${db[chatId] ? "ON ✅" : "OFF ❌"}`]) },
       { quoted: msg }
     );
   },
@@ -162,9 +162,9 @@ export default {
     const cleanInput = text.replace(/@\d+/g, "").trim();
     if (!cleanInput) return false;
 
-    const queued = pendingCount.get(chatId) || 0;
-    if (queued >= 3) return false;
-    pendingCount.set(chatId, queued + 1);
+    const now = Date.now();
+    if (now - (lastReplyTs.get(chatId) || 0) < 1500) return false;
+    lastReplyTs.set(chatId, now);
 
     const u = unwrapMessage(msg.message);
     const ctx = u?.extendedTextMessage?.contextInfo || {};
@@ -175,22 +175,14 @@ export default {
       "";
     const userName = msg.pushName || "Miembro";
 
-    const prevChain = groupChains.get(chatId) || Promise.resolve();
-    const nextChain = prevChain
-      .then(async () => {
-        const reply = await askTopTierAI(chatId, userName, cleanInput, quotedText);
+    askMegaAI(chatId, userName, cleanInput, quotedText)
+      .then(async (reply) => {
         if (reply) {
           await sock.sendMessage(chatId, { text: reply }, { quoted: msg }).catch(() => {});
         }
       })
-      .catch(() => {})
-      .finally(() => {
-        const left = (pendingCount.get(chatId) || 1) - 1;
-        if (left <= 0) pendingCount.delete(chatId);
-        else pendingCount.set(chatId, left);
-      });
+      .catch(() => {});
 
-    groupChains.set(chatId, nextChain);
     return false;
   }
 };
