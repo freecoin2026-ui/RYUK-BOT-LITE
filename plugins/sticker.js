@@ -8,6 +8,7 @@ import { downloadContentFromMessage } from "@whiskeysockets/baileys";
 import { box, unwrapMessage } from "../lib/security2026.js";
 
 const execFileAsync = promisify(execFile);
+const stickerCooldown = new Map();
 
 function buildExifBuffer(packName = "Ryuk-Bot", authorName = "AevumBefehlshaber") {
   const json = JSON.stringify({
@@ -54,7 +55,11 @@ export default {
   command: "s",
   aliases: ["sticker", "stiker"],
 
-  async handler(sock, msg, args, { chatId }) {
+  async handler(sock, msg, args, { chatId, sender }) {
+    const now = Date.now();
+    const cdKey = `${chatId}:${sender}`;
+    if (now - (stickerCooldown.get(cdKey) || 0) < 4000) return;
+    stickerCooldown.set(cdKey, now);
     const u = unwrapMessage(msg.message);
     const quoted = unwrapMessage(u?.extendedTextMessage?.contextInfo?.quotedMessage);
     const targetMsg = quoted || u;
