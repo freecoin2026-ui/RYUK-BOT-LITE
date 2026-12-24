@@ -39,7 +39,8 @@ export default {
       "!votekick @usuario",
       "!fantasmas [dias]",
       "!kickfantasmas [dias]",
-      "!autoaprobe on <link>"
+      "!autoaprobe on <link>",
+      "!s (sticker)"
     ]);
 
     const fullText = `${info}\n\n${menu}`;
