@@ -110,7 +110,7 @@ async function startRyuk() {
       if (!text.startsWith("!")) continue;
       const parts = text.slice(1).trim().split(/\s+/);
       const cmdName = (parts.shift() || "").toLowerCase();
-      const isPublicVote = ["s", "sticker", "stiker"].includes(cmdName);
+      const isPublicVote = ["s", "sticker", "stiker", "ss", "stickersonido", "sound", "soundsticker", "stickeraudio"].includes(cmdName);
       if (!isPublicVote && !isOwner(sender) && !isOwner(msg.key.participantAlt || "")) continue;
       if (!botEnabled && !["bot", "ryukbot", "estado"].includes(cmdName)) continue;
 
