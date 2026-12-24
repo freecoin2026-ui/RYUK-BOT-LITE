@@ -55,7 +55,7 @@ export default {
 
     const rawName = (msg.pushName || "").trim();
     const authorTag = rawName ? `@${rawName}` : `@${sender.split("@")[0]}`;
-    const publisher = `Ryuk-Bot ${authorTag}`;
+    const publisher = `Ryuk-Bot\n${authorTag}`;
 
     const u = unwrapMessage(msg.message);
     const quoted = unwrapMessage(u?.extendedTextMessage?.contextInfo?.quotedMessage);
