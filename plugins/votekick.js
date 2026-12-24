@@ -227,14 +227,22 @@ export default {
     }
 
     let memberCount = 15;
+    let displayTarget = "";
     try {
       const meta = await sock.groupMetadata(chatId);
       memberCount = meta.participants?.length || 15;
+      const found = (meta.participants || []).find((p) => {
+        const d = cleanDigits(resolvedUserJid) || rawDigits;
+        return cleanDigits(p.id) === d || cleanDigits(p.phoneNumber) === d || cleanDigits(p.lid) === d;
+      });
+      const realPhone = cleanDigits(found?.phoneNumber || "");
+      const visibleName = (found?.notify || found?.name || "").trim();
+      displayTarget = visibleName || (realPhone ? `+${realPhone}` : `@${resolvedUserJid.split("@")[0]}`);
     } catch {}
 
     const required = calcRequiredVotes(memberCount);
     const targetDigits = cleanDigits(resolvedUserJid) || rawDigits;
-    const targetTag = `+${targetDigits}`;
+    const targetTag = displayTarget || `@${targetDigits}`;
 
     const optYes = "✅ Sí, expulsarlo";
     const optNo = "❌ No, que se quede";
@@ -249,6 +257,18 @@ export default {
         selectableCount: 1
       }
     });
+
+    await sock.sendMessage(
+      chatId,
+      {
+        text: box("Votacion Abierta", [
+          `Objetivo: @${resolvedUserJid.split("@")[0]}`,
+          `Meta: ${required} votos en 2 minutos`
+        ]),
+        mentions: [resolvedUserJid]
+      },
+      sentPoll ? { quoted: sentPoll } : {}
+    ).catch(() => {});
 
     const pollMsgId = sentPoll?.key?.id || "";
     const encKey =
