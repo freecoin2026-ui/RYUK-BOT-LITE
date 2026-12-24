@@ -7,14 +7,13 @@ const lastReplyTs = new Map();
 const P_SUB = String.fromCharCode(116, 101, 120, 116);
 const P_DOM = ["pollinations", "ai"].join(".");
 const API_1 = `https://${P_SUB}.${P_DOM}`;
-const API_2 = ["https://api", "bk9", "dev"].join(".");
-const API_3 = ["https://api", "siputzx", "my", "id"].join(".");
+const API_2 = ["https://api", "siputzx", "my", "id"].join(".");
 
 const SYSTEM_PROMPT = `Eres Ryuk, un chico real con calle, carisma y humor ácido chateando en un grupo de WhatsApp latino.
 Reglas:
 - Responde DIRECTAMENTE a lo que dijo el usuario con sentido común, conciencia del hilo del chat y naturalidad.
 - Habla como joven real en WhatsApp: 1 sola frase corta (5 a 18 palabras), sin sonar a bot ni dar sermones.
-- Si te tiran bromas, coqueteos o insultos de juego, sígueles el rollo con ingenio y sarcasmo natural.
+- Si te tiran bromas, coqueteos, insultos de juego o solo te etiquetan ("oye", "@Ryuk"), contesta con ingenio y sarcasmo natural.
 - PROHIBIDO usar asteriscos (*accion*), comillas o decir que eres IA.`;
 
 function cleanReply(raw = "") {
@@ -29,7 +28,7 @@ function cleanReply(raw = "") {
     .replace(/^["'«»]+|["'«»]+$/g, "")
     .trim();
 
-  if (!txt || txt.startsWith("<!DOCTYPE") || txt.startsWith("{") || /content policy|cannot fulfill|as an ai|como modelo de lenguaje|error|rate limit/i.test(txt)) {
+  if (!txt || txt.startsWith("<!DOCTYPE") || txt.startsWith("{") || /content policy|cannot fulfill|as an ai|como modelo de lenguaje/i.test(txt)) {
     return "";
   }
 
@@ -41,7 +40,7 @@ function cleanReply(raw = "") {
   return txt;
 }
 
-async function fetchFast(url, options = {}, ms = 5000) {
+async function fetchFast(url, options = {}, ms = 8500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
@@ -51,32 +50,22 @@ async function fetchFast(url, options = {}, ms = 5000) {
   }
 }
 
-async function providerPollinations(prompt) {
-  const url = `${API_1}/${encodeURIComponent(prompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=openai-fast&seed=${Math.floor(Math.random() * 999999)}`;
-  const res = await fetchFast(url, {}, 5000);
-  if (!res.ok) throw new Error("p1");
+async function providerPollinations(prompt, model = "openai-fast") {
+  const url = `${API_1}/${encodeURIComponent(prompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=${model}&seed=${Math.floor(Math.random() * 999999)}`;
+  const res = await fetchFast(url, {}, 8500);
+  if (!res.ok) throw new Error(`p_${model}_${res.status}`);
   const txt = cleanReply(await res.text());
-  if (!txt) throw new Error("p1_empty");
-  return txt;
-}
-
-async function providerBK9(prompt) {
-  const url = `${API_2}/ai/chatgpt?q=${encodeURIComponent(`${SYSTEM_PROMPT}\n\nConversacion:\n${prompt}\nRyuk:`)}`;
-  const res = await fetchFast(url, {}, 5000);
-  if (!res.ok) throw new Error("p2");
-  const json = await res.json().catch(() => null);
-  const txt = cleanReply(json?.BK9 || json?.result || json?.message);
-  if (!txt) throw new Error("p2_empty");
+  if (!txt) throw new Error(`p_${model}_empty`);
   return txt;
 }
 
 async function providerSiputzx(prompt) {
-  const url = `${API_3}/api/ai/gpt3?prompt=${encodeURIComponent(SYSTEM_PROMPT)}&content=${encodeURIComponent(prompt)}`;
-  const res = await fetchFast(url, {}, 5000);
-  if (!res.ok) throw new Error("p3");
+  const url = `${API_2}/api/ai/gpt3?prompt=${encodeURIComponent(SYSTEM_PROMPT)}&content=${encodeURIComponent(prompt)}`;
+  const res = await fetchFast(url, {}, 8500);
+  if (!res.ok) throw new Error(`siputzx_${res.status}`);
   const json = await res.json().catch(() => null);
   const txt = cleanReply(json?.data || json?.result || json?.message);
-  if (!txt) throw new Error("p3_empty");
+  if (!txt) throw new Error("siputzx_empty");
   return txt;
 }
 
@@ -94,18 +83,19 @@ async function askMegaAI(chatId, userName, userText, quotedText = "") {
   let reply = "";
   try {
     reply = await Promise.any([
-      providerPollinations(contextBlock),
-      providerBK9(contextBlock),
+      providerPollinations(contextBlock, "openai-fast"),
+      providerPollinations(contextBlock, "mistral"),
       providerSiputzx(contextBlock)
     ]);
   } catch {
     try {
       reply = await Promise.any([
-        providerPollinations(singleTurn),
-        providerBK9(singleTurn),
+        providerPollinations(singleTurn, "openai-fast"),
         providerSiputzx(singleTurn)
       ]);
-    } catch {}
+    } catch (e) {
+      console.error("[SIMI-ERR]", e?.errors?.map((x) => x.message).join(", ") || e?.message);
+    }
   }
 
   if (reply) {
@@ -131,7 +121,7 @@ export default {
       writeDB(DB_FILE, db);
       return sock.sendMessage(
         chatId,
-        { text: box("Modo Simi Ultra", ["Estado: ACTIVADO ✅", "Motor paralelo triple (3 APIs simultaneas) activo."]) },
+        { text: box("Modo Simi Ultra", ["Estado: ACTIVADO ✅", "Motor paralelo (GPT + Mistral + Siputzx) activo."]) },
         { quoted: msg }
       );
     }
@@ -159,11 +149,11 @@ export default {
     if (!chatId.endsWith("@g.us") || !text || text.startsWith("!")) return false;
     if (!readDB(DB_FILE)[chatId]) return false;
 
-    const cleanInput = text.replace(/@\d+/g, "").trim();
-    if (!cleanInput) return false;
+    const stripped = text.replace(/@\d+/g, "").trim();
+    const cleanInput = stripped || "Oye Ryuk, ¿qué onda?";
 
     const now = Date.now();
-    if (now - (lastReplyTs.get(chatId) || 0) < 1500) return false;
+    if (now - (lastReplyTs.get(chatId) || 0) < 1200) return false;
     lastReplyTs.set(chatId, now);
 
     const u = unwrapMessage(msg.message);
