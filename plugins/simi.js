@@ -1,22 +1,25 @@
 import { box, readDB, writeDB, unwrapMessage } from "../lib/security2026.js";
 
 const DB_FILE = "simi.json";
-const groupLocks = new Map(); // chatId -> timestamp (auto-expira a los 7s para nunca trabarse)
 const chatMemory = new Map();
+const groupChains = new Map();
+const pendingCount = new Map();
 
 const sub = String.fromCharCode(116, 101, 120, 116);
 const AI_HOST = `https://${sub}.pollinations.ai`;
 
-const SYSTEM_PROMPT = `Eres Ryuk, un pana real chateando en un grupo de WhatsApp latino.
-REGLAS:
-1. Responde DIRECTAMENTE a lo que dijo el usuario con lógica, calle y sentido común.
-2. Máximo 1 frase corta (5 a 16 palabras) en español latino natural (ej. "nada bro aquí chill", "seguro hiciste alguna cagada mano xd").
-3. PROHIBIDO roleplay, asteriscos, comillas o decir que eres IA.`;
+const SYSTEM_PROMPT = `Eres Ryuk, un integrante real con criterio propio dentro de un grupo de WhatsApp en español.
+Cómo debes pensar y responder:
+- Tienes conciencia del contexto: lees el historial reciente del grupo, sabes quién dijo cada cosa y respondes al tema real con inteligencia, sentido común y personalidad auténtica.
+- Habla como una persona joven de verdad en WhatsApp (natural, directo, con humor o sarcasmo cuando encaja, pero coherente con la conversación).
+- Mantén tus mensajes cortos y naturales (1 a 2 frases máximo), sin sonar robótico, sin narrar acciones con asteriscos y sin repetir saludos ni frases hechas.
+- Nunca menciones que eres un bot, una IA ni un modelo de lenguaje.`;
 
 function cleanReply(raw = "") {
   let txt = String(raw || "")
     .replace(/\*[^*]+\*/g, "")
     .replace(/^["'«»]+|["'«»]+$/g, "")
+    .replace(/^Ryuk:\s*/i, "")
     .split(/\n+/)
     .map((l) => l.trim())
     .filter(Boolean)
@@ -24,15 +27,15 @@ function cleanReply(raw = "") {
     .replace(/^["'«»]+|["'«»]+$/g, "")
     .trim();
 
-  if (txt.length > 140) {
-    const cut = txt.slice(0, 140);
+  if (txt.length > 220) {
+    const cut = txt.slice(0, 220);
     const p = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("?"), cut.lastIndexOf("!"));
-    txt = p > 18 ? cut.slice(0, p + 1) : cut.trim();
+    txt = p > 30 ? cut.slice(0, p + 1) : cut.trim();
   }
   return txt;
 }
 
-async function fetchFast(url, options = {}, ms = 5500) {
+async function fetchFast(url, options = {}, ms = 6500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
@@ -42,24 +45,36 @@ async function fetchFast(url, options = {}, ms = 5500) {
   }
 }
 
-async function generateReply(chatId, userName, userText, quotedText = "") {
+async function askConsciousAI(chatId, userName, userText, quotedText = "") {
   const history = chatMemory.get(chatId) || [];
   if (quotedText && (!history.length || history[history.length - 1].content !== quotedText)) {
     history.push({ role: "assistant", content: quotedText });
   }
   history.push({ role: "user", content: `${userName}: ${userText}` });
-  while (history.length > 8) history.shift();
+  while (history.length > 12) history.shift();
 
-  const ctxHint = quotedText ? `(Tu mensaje anterior: "${quotedText}") ` : "";
-  const prompt = `${ctxHint}${userName}: ${userText}`;
+  const messages = [{ role: "system", content: SYSTEM_PROMPT }, ...history];
 
-  // Motor 1: GET openai-fast
+  // 1. POST conversacional con historial completo multi-usuario
   try {
-    const url = `${AI_HOST}/${encodeURIComponent(prompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=openai-fast&seed=${Date.now() % 99999}`;
-    const res = await fetchFast(url, {}, 5000);
+    const res = await fetchFast(
+      `${AI_HOST}/openai`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "openai-fast",
+          messages,
+          temperature: 0.85,
+          max_tokens: 90
+        })
+      },
+      6500
+    );
     if (res.ok) {
-      const reply = cleanReply(await res.text());
-      if (reply && !reply.startsWith("<!DOCTYPE")) {
+      const data = await res.json().catch(() => null);
+      const reply = cleanReply(data?.choices?.[0]?.message?.content);
+      if (reply) {
         history.push({ role: "assistant", content: reply });
         chatMemory.set(chatId, history);
         return reply;
@@ -67,10 +82,11 @@ async function generateReply(chatId, userName, userText, quotedText = "") {
     }
   } catch {}
 
-  // Motor 2: GET modelo base
+  // 2. Respaldo GET con resumen del contexto reciente
   try {
-    const url = `${AI_HOST}/${encodeURIComponent(prompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&seed=${Math.floor(Math.random() * 99999)}`;
-    const res = await fetchFast(url, {}, 5000);
+    const recent = history.slice(-4).map((m) => m.content).join(" | ");
+    const url = `${AI_HOST}/${encodeURIComponent(recent)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=openai-fast&seed=${Date.now() % 99999}`;
+    const res = await fetchFast(url, {}, 5500);
     if (res.ok) {
       const reply = cleanReply(await res.text());
       if (reply && !reply.startsWith("<!DOCTYPE")) {
@@ -96,11 +112,10 @@ export default {
     if (opt === "on" || opt === "activar") {
       db[chatId] = true;
       chatMemory.delete(chatId);
-      groupLocks.delete(chatId);
       writeDB(DB_FILE, db);
       return sock.sendMessage(
         chatId,
-        { text: box("Modo Simi", ["Estado: ACTIVADO ✅", "Modo conversacional humano listo."]) },
+        { text: box("Modo Simi", ["Estado: ACTIVADO ✅", "Conciencia grupal y memoria de conversacion activas."]) },
         { quoted: msg }
       );
     }
@@ -108,7 +123,6 @@ export default {
     if (opt === "off" || opt === "apagar") {
       db[chatId] = false;
       chatMemory.delete(chatId);
-      groupLocks.delete(chatId);
       writeDB(DB_FILE, db);
       return sock.sendMessage(
         chatId,
@@ -131,10 +145,9 @@ export default {
     const cleanInput = text.replace(/@\d+/g, "").trim();
     if (!cleanInput) return false;
 
-    const now = Date.now();
-    const lockTs = groupLocks.get(chatId) || 0;
-    if (now - lockTs < 7000) return false;
-    groupLocks.set(chatId, now);
+    const queued = pendingCount.get(chatId) || 0;
+    if (queued >= 2) return false;
+    pendingCount.set(chatId, queued + 1);
 
     const u = unwrapMessage(msg.message);
     const ctx = u?.extendedTextMessage?.contextInfo || {};
@@ -143,20 +156,24 @@ export default {
       quotedMsg?.conversation ||
       quotedMsg?.extendedTextMessage?.text ||
       "";
-    const userName = msg.pushName || "Usuario";
+    const userName = msg.pushName || "Miembro";
 
-    // Ejecucion asincrona en segundo plano para no bloquear antilink/antispam
-    generateReply(chatId, userName, cleanInput, quotedText)
-      .then(async (reply) => {
+    const prevChain = groupChains.get(chatId) || Promise.resolve();
+    const nextChain = prevChain
+      .then(async () => {
+        const reply = await askConsciousAI(chatId, userName, cleanInput, quotedText);
         if (reply) {
           await sock.sendMessage(chatId, { text: reply }, { quoted: msg }).catch(() => {});
         }
       })
       .catch(() => {})
       .finally(() => {
-        groupLocks.delete(chatId);
+        const left = (pendingCount.get(chatId) || 1) - 1;
+        if (left <= 0) pendingCount.delete(chatId);
+        else pendingCount.set(chatId, left);
       });
 
+    groupChains.set(chatId, nextChain);
     return false;
   }
 };
