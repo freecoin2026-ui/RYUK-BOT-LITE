@@ -1,20 +1,19 @@
-import { box, cleanDigits, readDB, writeDB, unwrapMessage } from "../lib/security2026.js";
+import { box, readDB, writeDB, unwrapMessage } from "../lib/security2026.js";
 
 const DB_FILE = "simi.json";
-const groupLastReply = new Map();
+const inFlight = new Set();
 const chatMemory = new Map();
-const MIN_GAP_MS = 2500; // Evita que dos respuestas choquen en el mismo segundo
 
 const AI_HOST = ["https://text", "pollinations", "ai"].join(".");
 
-const SYSTEM_PROMPT = `Eres Ryuk, un chico real chateando en un grupo de WhatsApp con amigos.
+const SYSTEM_PROMPT = `Eres Ryuk, un miembro real chateando en un grupo de WhatsApp con amigos.
 REGLAS ESTRICTAS:
-1. Lee EXACTAMENTE lo que acaba de escribir el usuario y responde directo a ese tema con sentido común, conciencia y calle.
-2. Si alguien pregunta algo serio o personal (ej. "por qué mi novia no vuelve conmigo"), respóndele directo sobre eso con humor crudo o consejo real de pana, NUNCA cambies de tema ni digas "te costó encontrarme".
-3. Escribe en minúsculas o normal como en WhatsApp real, 1 sola oración corta (máximo 18 palabras).
-4. PROHIBIDO usar frases de bot, roleplay, asteriscos, comillas o saludos repetitivos.`;
+1. Responde DIRECTAMENTE al tema del mensaje con lógica, sentido común y calle.
+2. Si preguntan algo personal o gracioso (ej. amor, manzanas, chistes, peleas), contesta sobre ESO mismo con humor ácido o consejo de pana.
+3. Escribe natural como en WhatsApp (1 sola frase corta de máximo 18 palabras).
+4. PROHIBIDO roleplay, asteriscos, comillas o decir que eres una IA.`;
 
-function sanitizeHumanReply(raw = "") {
+function cleanReply(raw = "") {
   let txt = String(raw)
     .replace(/\*[^*]+\*/g, "")
     .replace(/^["'«»]+|["'«»]+$/g, "")
@@ -25,46 +24,69 @@ function sanitizeHumanReply(raw = "") {
     .replace(/^["'«»]+|["'«»]+$/g, "")
     .trim();
 
-  if (txt.length > 140) {
-    const cut = txt.slice(0, 140);
-    const lastPunct = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("?"), cut.lastIndexOf("!"));
-    txt = lastPunct > 20 ? cut.slice(0, lastPunct + 1) : cut.trim();
+  if (txt.length > 150) {
+    const cut = txt.slice(0, 150);
+    const p = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("?"), cut.lastIndexOf("!"));
+    txt = p > 20 ? cut.slice(0, p + 1) : cut.trim();
   }
   return txt;
 }
 
-async function askHumanChat(chatId, userName, userText, quotedText = "") {
+async function fetchWithTimeout(url, options = {}, ms = 6500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function askSmartHuman(chatId, userName, userText, quotedText = "") {
   const history = chatMemory.get(chatId) || [];
   if (quotedText && (!history.length || history[history.length - 1].content !== quotedText)) {
     history.push({ role: "assistant", content: quotedText });
   }
   history.push({ role: "user", content: `${userName}: ${userText}` });
-  while (history.length > 10) history.shift();
+  while (history.length > 8) history.shift();
 
-  const messages = [
-    { role: "system", content: SYSTEM_PROMPT },
-    ...history
-  ];
+  const messages = [{ role: "system", content: SYSTEM_PROMPT }, ...history];
 
+  // Ruta 1: GET openai-fast (respuesta en ~1.2s sin limites de POST)
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8500);
-    const res = await fetch(`${AI_HOST}/openai`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "openai",
-        messages,
-        temperature: 0.8,
-        max_tokens: 60
-      }),
-      signal: controller.signal
-    });
-    clearTimeout(timer);
+    const ctxLine = quotedText ? `(Respondiendo a: "${quotedText}") ` : "";
+    const prompt = `${ctxLine}${userName}: ${userText}`;
+    const url = `${AI_HOST}/${encodeURIComponent(prompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=openai-fast&seed=${Date.now() % 99999}`;
+    const res = await fetchWithTimeout(url, {}, 6000);
+    if (res.ok) {
+      const reply = cleanReply(await res.text());
+      if (reply && !reply.startsWith("<!DOCTYPE")) {
+        history.push({ role: "assistant", content: reply });
+        chatMemory.set(chatId, history);
+        return reply;
+      }
+    }
+  } catch {}
 
+  // Ruta 2: POST OpenAI-compatible con historial completo
+  try {
+    const res = await fetchWithTimeout(
+      `${AI_HOST}/openai`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "openai-fast",
+          messages,
+          temperature: 0.85,
+          max_tokens: 65
+        })
+      },
+      7500
+    );
     if (res.ok) {
       const data = await res.json().catch(() => null);
-      const reply = sanitizeHumanReply(data?.choices?.[0]?.message?.content?.trim());
+      const reply = cleanReply(data?.choices?.[0]?.message?.content);
       if (reply) {
         history.push({ role: "assistant", content: reply });
         chatMemory.set(chatId, history);
@@ -73,17 +95,12 @@ async function askHumanChat(chatId, userName, userText, quotedText = "") {
     }
   } catch {}
 
+  // Ruta 3: Respaldo GET modelo default
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7500);
-    const ctxLine = quotedText ? `(Respondiendo a: "${quotedText}") ` : "";
-    const fullPrompt = `${ctxLine}${userName}: ${userText}`;
-    const url = `${AI_HOST}/${encodeURIComponent(fullPrompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=mistral&seed=${Date.now() % 10000}`;
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timer);
-
+    const url = `${AI_HOST}/${encodeURIComponent(`${userName}: ${userText}`)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&seed=${Math.floor(Math.random() * 99999)}`;
+    const res = await fetchWithTimeout(url, {}, 6500);
     if (res.ok) {
-      const reply = sanitizeHumanReply(await res.text());
+      const reply = cleanReply(await res.text());
       if (reply && !reply.startsWith("<!DOCTYPE")) {
         history.push({ role: "assistant", content: reply });
         chatMemory.set(chatId, history);
@@ -110,7 +127,7 @@ export default {
       writeDB(DB_FILE, db);
       return sock.sendMessage(
         chatId,
-        { text: box("Modo Simi", ["Estado: ACTIVADO ✅", "Ahora participo y respondo directo a los mensajes del grupo."]) },
+        { text: box("Modo Simi", ["Estado: ACTIVADO ✅", "Respondiendo libremente a todos en el grupo."]) },
         { quoted: msg }
       );
     }
@@ -138,25 +155,29 @@ export default {
     if (!readDB(DB_FILE)[chatId]) return false;
 
     const cleanInput = text.replace(/@\d+/g, "").trim();
-    if (cleanInput.length < 2) return false;
+    if (!cleanInput) return false;
 
-    const now = Date.now();
-    if (now - (groupLastReply.get(chatId) || 0) < MIN_GAP_MS) return false;
-    groupLastReply.set(chatId, now);
+    // Evita procesar 2 respuestas a la vez en el mismo grupo sin bloquear mensajes posteriores
+    if (inFlight.has(chatId)) return false;
+    inFlight.add(chatId);
 
-    const u = unwrapMessage(msg.message);
-    const ctx = u?.extendedTextMessage?.contextInfo || {};
-    const quotedMsg = unwrapMessage(ctx.quotedMessage);
-    const quotedText =
-      quotedMsg?.conversation ||
-      quotedMsg?.extendedTextMessage?.text ||
-      "";
+    try {
+      const u = unwrapMessage(msg.message);
+      const ctx = u?.extendedTextMessage?.contextInfo || {};
+      const quotedMsg = unwrapMessage(ctx.quotedMessage);
+      const quotedText =
+        quotedMsg?.conversation ||
+        quotedMsg?.extendedTextMessage?.text ||
+        "";
 
-    const userName = msg.pushName || "Usuario";
-    const reply = await askHumanChat(chatId, userName, cleanInput, quotedText);
-    if (!reply) return false;
+      const userName = msg.pushName || "Usuario";
+      const reply = await askSmartHuman(chatId, userName, cleanInput, quotedText);
+      if (!reply) return false;
 
-    await sock.sendMessage(chatId, { text: reply }, { quoted: msg }).catch(() => {});
-    return true;
+      await sock.sendMessage(chatId, { text: reply }, { quoted: msg }).catch(() => {});
+      return true;
+    } finally {
+      inFlight.delete(chatId);
+    }
   }
 };
