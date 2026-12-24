@@ -4,7 +4,8 @@ const DB_FILE = "simi.json";
 const groupLocks = new Map(); // chatId -> timestamp (auto-expira a los 7s para nunca trabarse)
 const chatMemory = new Map();
 
-const AI_HOST = ["https://text", "pollinations", "ai"].join(".");
+const sub = String.fromCharCode(116, 101, 120, 116);
+const AI_HOST = `https://${sub}.pollinations.ai`;
 
 const SYSTEM_PROMPT = `Eres Ryuk, un pana real chateando en un grupo de WhatsApp latino.
 REGLAS:
