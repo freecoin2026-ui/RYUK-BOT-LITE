@@ -103,7 +103,7 @@ export default {
       const rawBuf = await streamToBuffer(stream);
 
       if (mediaType === "sticker") {
-        const tagged = attachWebpExif(rawBuf, buildExifBuffer());
+        const tagged = attachWebpExif(rawBuf, buildExifBuffer("", `Ryuk-Bot ${authorTag}`));
         return await sock.sendMessage(chatId, { sticker: tagged }, { quoted: msg });
       }
 
@@ -120,7 +120,7 @@ export default {
       await execFileAsync("ffmpeg", ffArgs, { timeout: 15000 });
 
       const webpBuf = fs.readFileSync(tmpOut);
-      const finalSticker = attachWebpExif(webpBuf, buildExifBuffer());
+      const finalSticker = attachWebpExif(webpBuf, buildExifBuffer("", `Ryuk-Bot ${authorTag}`));
       await sock.sendMessage(chatId, { sticker: finalSticker }, { quoted: msg });
     } catch {
       await sock.sendMessage(
