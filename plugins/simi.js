@@ -3,17 +3,38 @@ import { box, cleanDigits, readDB, writeDB, unwrapMessage } from "../lib/securit
 const DB_FILE = "simi.json";
 const cooldowns = new Map();
 const chatMemory = new Map();
-const COOLDOWN_MS = 2500;
+const COOLDOWN_MS = 2000;
 
 const AI_HOST = ["https://text", "pollinations", "ai"].join(".");
 
-const SYSTEM_PROMPT = `Eres Ryuk (modo Simi), un usuario más en un grupo de WhatsApp latino. Tienes personalidad sarcástica, directa, divertida y con humor ácido.
-Reglas:
-1. Responde con total coherencia y lógica a CUALQUIER cosa que te pregunten o digan (preguntas reales, bromas, insultos, consejos, debates).
-2. Habla como joven latino natural (puedes usar :v, XD, 🗿, bro, wacho), en 1 a 3 frases cortas y directas.
-3. Nunca digas que eres una IA ni uses frases robóticas de asistente. Si alguien pide preguntar algo, respóndele con sarcasmo pero siguiéndole el rollo.`;
+const SYSTEM_PROMPT = `Eres un chico real en un grupo de WhatsApp latino (te dicen Ryuk).
+REGLAS OBLIGATORIAS:
+- Responde como una persona real chateando en WhatsApp: MAXIMO 1 frase corta (entre 4 y 18 palabras).
+- PROHIBIDO hacer roleplay, narrar acciones (nada de "levanté la vista", "fruncí el ceño", asteriscos ni comillas).
+- PROHIBIDO presentarte como personaje de anime o decir "soy Ryuk el dios de la muerte".
+- Sé súper consciente, directo, natural, con humor ácido/sarcástico real y jerga cotidiana (bro, mano, xd, :v, qué fue, hablá).
+- Responde exactamente al punto de lo que te dicen sin rodeos.`;
 
-async function askFreeAI(chatId, userName, userText, quotedBotText = "") {
+function sanitizeHumanReply(raw = "") {
+  let txt = String(raw)
+    .replace(/\*[^*]+\*/g, "")
+    .replace(/^["'«»]+|["'«»]+$/g, "")
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter((l) => l && !/^(levant[eé]|frunc[ií]|me apoy[eé]|pas[eé]|suspir[eé]|mir[eé])/i.test(l))
+    .join(" ")
+    .replace(/^["'«»]+|["'«»]+$/g, "")
+    .trim();
+
+  if (txt.length > 145) {
+    const cut = txt.slice(0, 145);
+    const lastPunct = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("?"), cut.lastIndexOf("!"));
+    txt = lastPunct > 25 ? cut.slice(0, lastPunct + 1) : cut.trim();
+  }
+  return txt;
+}
+
+async function askHumanChat(chatId, userName, userText, quotedBotText = "") {
   const history = chatMemory.get(chatId) || [];
   if (quotedBotText && (!history.length || history[history.length - 1].content !== quotedBotText)) {
     history.push({ role: "assistant", content: quotedBotText });
@@ -26,18 +47,17 @@ async function askFreeAI(chatId, userName, userText, quotedBotText = "") {
     ...history
   ];
 
-  // 1. Endpoint OpenAI-compatible con historial completo
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
+    const timer = setTimeout(() => controller.abort(), 8000);
     const res = await fetch(`${AI_HOST}/openai`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "openai",
         messages,
-        temperature: 0.85,
-        max_tokens: 140
+        temperature: 0.75,
+        max_tokens: 55
       }),
       signal: controller.signal
     });
@@ -45,7 +65,8 @@ async function askFreeAI(chatId, userName, userText, quotedBotText = "") {
 
     if (res.ok) {
       const data = await res.json().catch(() => null);
-      const reply = data?.choices?.[0]?.message?.content?.trim();
+      const rawReply = data?.choices?.[0]?.message?.content?.trim();
+      const reply = sanitizeHumanReply(rawReply);
       if (reply) {
         history.push({ role: "assistant", content: reply });
         chatMemory.set(chatId, history);
@@ -54,19 +75,18 @@ async function askFreeAI(chatId, userName, userText, quotedBotText = "") {
     }
   } catch {}
 
-  // 2. Endpoint GET directo de respaldo con contexto
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    const ctxLine = quotedBotText ? `(Tu mensaje anterior: "${quotedBotText}") ` : "";
+    const timer = setTimeout(() => controller.abort(), 7000);
+    const ctxLine = quotedBotText ? `(Dijiste antes: "${quotedBotText}") ` : "";
     const fullPrompt = `${ctxLine}${userName} dice: ${userText}`;
     const url = `${AI_HOST}/${encodeURIComponent(fullPrompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=openai&seed=${Date.now() % 10000}`;
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timer);
 
     if (res.ok) {
-      const reply = (await res.text()).trim();
-      if (reply && !reply.startsWith("<!DOCTYPE") && reply.length < 400) {
+      const reply = sanitizeHumanReply(await res.text());
+      if (reply && !reply.startsWith("<!DOCTYPE")) {
         history.push({ role: "assistant", content: reply });
         chatMemory.set(chatId, history);
         return reply;
@@ -92,7 +112,7 @@ export default {
       writeDB(DB_FILE, db);
       return sock.sendMessage(
         chatId,
-        { text: box("Modo Simi", ["Estado: ACTIVADO ✅", "IA conversacional libre activa para todo el grupo."]) },
+        { text: box("Modo Simi", ["Estado: ACTIVADO ✅", "Respuestas cortas y naturales listas."]) },
         { quoted: msg }
       );
     }
@@ -149,7 +169,7 @@ export default {
     const userName = msg.pushName || "Usuario";
     const cleanInput = text.replace(/^(ryuk|simi)[:,]?\s*/i, "").replace(/@\d+/g, "").trim() || text;
 
-    const reply = await askFreeAI(chatId, userName, cleanInput, quotedText);
+    const reply = await askHumanChat(chatId, userName, cleanInput, quotedText);
     if (!reply) return false;
 
     await sock.sendMessage(chatId, { text: reply }, { quoted: msg }).catch(() => {});
