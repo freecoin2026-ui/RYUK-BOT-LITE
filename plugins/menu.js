@@ -36,6 +36,8 @@ export default {
       "!antilink on/off",
       "!antispam on/off",
       "!kick @usuario",
+      "!mute @usuario",
+      "!unmute @usuario",
       "!votekick @usuario",
       "!fantasmas [dias]",
       "!kickfantasmas [dias]",
