@@ -38,7 +38,6 @@ export default {
       "!kick @usuario",
       "!mute @usuario",
       "!unmute @usuario",
-      "!votekick @usuario",
       "!fantasmas [dias]",
       "!kickfantasmas [dias]",
       "!autoaprobe on <link>",
