@@ -247,6 +247,15 @@ export default {
       for await (const c of stream) chunks.push(c);
       const stickerBuffer = Buffer.concat(chunks);
       if (!stickerBuffer.length) throw new Error("No se pudo descargar el sticker.");
+      const isWebp = stickerBuffer.length >= 12 && stickerBuffer.subarray(0, 4).toString("ascii") === "RIFF";
+      if (!isWebp || stickerMsg.isLottie) {
+        await sock.sendMessage(chatId, { react: { text: "⚠️", key: msg.key } }).catch(() => {});
+        return sock.sendMessage(
+          chatId,
+          { text: box("Sticker Lottie", ["Este es un sticker vectorial nativo de WhatsApp (Lottie).", "No se puede editar su marca de agua; funciona con stickers WebP normales, animados o con sonido."]) },
+          { quoted: msg }
+        );
+      }
 
       const isAnim = Boolean(stickerMsg.isAnimated);
       const stretched = await stretchSquareWebp(stickerBuffer, isAnim);
