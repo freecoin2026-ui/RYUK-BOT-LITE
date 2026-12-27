@@ -42,7 +42,8 @@ export default {
       "!kickfantasmas [dias]",
       "!autoaprobe on <link>",
       "!s (sticker)",
-      "!ss (sticker audio)"
+      "!ss (sticker audio)",
+      "!wm (robar sticker)"
     ]);
 
     const fullText = `${info}\n\n${menu}`;
