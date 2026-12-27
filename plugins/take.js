@@ -183,6 +183,18 @@ async function sendSoundSticker(sock, chatId, msg, webpBuffer, oggBuffer, second
   }
 }
 
+function findStickerDeep(obj, depth = 0) {
+  if (!obj || typeof obj !== "object" || depth > 6) return null;
+  if (obj.stickerMessage) return obj.stickerMessage;
+  for (const val of Object.values(obj)) {
+    if (val && typeof val === "object") {
+      const found = findStickerDeep(val, depth + 1);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 const wmCooldown = new Map();
 
 export default {
@@ -198,7 +210,7 @@ export default {
     const rawMsg = unwrapMessage(msg.message);
     const quotedRaw = rawMsg?.extendedTextMessage?.contextInfo?.quotedMessage || null;
     const quotedMsg = quotedRaw ? unwrapMessage(quotedRaw) : null;
-    const stickerMsg = quotedMsg?.stickerMessage;
+    const stickerMsg = quotedMsg?.stickerMessage || findStickerDeep(rawMsg?.extendedTextMessage?.contextInfo?.quotedMessage);
 
     if (!stickerMsg) {
       return sock.sendMessage(
