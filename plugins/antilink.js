@@ -15,14 +15,14 @@ export default {
     if (opt === "on") {
       db[chatId] = true;
       writeDB("antilink.json", db);
-      return sock.sendMessage(chatId, { text: box("Anti-Link", ["Estado: ACTIVADO ✅", "Proteccion anti-raid activa."]) }, { quoted: msg });
+      return sock.sendMessage(chatId, { text: statusNotice("on", "antilink") }, { quoted: msg });
     }
     if (opt === "off") {
       db[chatId] = false;
       writeDB("antilink.json", db);
-      return sock.sendMessage(chatId, { text: box("Anti-Link", ["Estado: DESACTIVADO ❌"]) }, { quoted: msg });
+      return sock.sendMessage(chatId, { text: statusNotice("off", "antilink") }, { quoted: msg });
     }
-    return sock.sendMessage(chatId, { text: box("Anti-Link", ["Uso: !antilink on / off", `Actual: ${db[chatId] ? "ON" : "OFF"}`]) }, { quoted: msg });
+    return sock.sendMessage(chatId, { text: statusNotice(db[chatId] ? "state_on" : "state_off", "antilink", "en este grupo") }, { quoted: msg });
   },
 
   async onMessage(sock, msg, { chatId, sender, text }) {

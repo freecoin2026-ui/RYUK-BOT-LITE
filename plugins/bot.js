@@ -1,4 +1,4 @@
-import { box, readDB, writeDB } from "../lib/security2026.js";
+import { statusNotice, readDB, writeDB } from "../lib/security2026.js";
 
 export default {
   command: "bot",
@@ -8,29 +8,21 @@ export default {
     const opt = (args[0] || "").toLowerCase();
     const db = readDB("bot_groups.json");
 
-    if (opt === "on" || opt === "encender") {
+    if (opt === "on" || opt === "encender" || opt === "activar") {
       db[chatId] = true;
       writeDB("bot_groups.json", db);
-      return sock.sendMessage(
-        chatId,
-        { text: box("Ryuk-Bot", ["Estado: ENCENDIDO ✅", "Escudos activos en este grupo."]) },
-        { quoted: msg }
-      );
+      return sock.sendMessage(chatId, { text: statusNotice("on", "ryuk-bot") }, { quoted: msg });
     }
 
-    if (opt === "off" || opt === "apagar") {
+    if (opt === "off" || opt === "apagar" || opt === "desactivar") {
       db[chatId] = false;
       writeDB("bot_groups.json", db);
-      return sock.sendMessage(
-        chatId,
-        { text: box("Ryuk-Bot", ["Estado: APAGADO ❌", "El bot ignorara este grupo hasta que ejecutes !bot on."]) },
-        { quoted: msg }
-      );
+      return sock.sendMessage(chatId, { text: statusNotice("off", "ryuk-bot") }, { quoted: msg });
     }
 
     return sock.sendMessage(
       chatId,
-      { text: box("Ryuk-Bot", ["Uso: !bot on / off", `Estado actual: ${db[chatId] ? "ENCENDIDO ✅" : "APAGADO ❌"}`]) },
+      { text: statusNotice(db[chatId] ? "state_on" : "state_off", "ryuk-bot", "en este grupo") },
       { quoted: msg }
     );
   }

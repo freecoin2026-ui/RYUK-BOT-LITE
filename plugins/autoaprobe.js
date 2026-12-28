@@ -1,4 +1,4 @@
-import { box, getGroupRoles, readDB, writeDB } from "../lib/security2026.js";
+import { box, statusNotice, getGroupRoles, readDB, writeDB } from "../lib/security2026.js";
 
 const DB_FILE = "autoaprobe.json";
 const MIN_REQUESTS = 10;
@@ -101,11 +101,7 @@ export default {
     if (sub === "off" || sub === "apagar") {
       db[chatId].enabled = false;
       writeDB(DB_FILE, db);
-      return sock.sendMessage(
-        chatId,
-        { text: box("Auto-Aprobe 10x", ["Estado: DESACTIVADO ❌"]) },
-        { quoted: msg }
-      );
+      return sock.sendMessage(chatId, { text: statusNotice("off", "autoaprobe") }, { quoted: msg });
     }
 
     if (sub === "on" || sub === "activar") {
@@ -133,18 +129,7 @@ export default {
       writeDB(DB_FILE, db);
       processGroupQueue(sock, chatId).catch(() => {});
 
-      return sock.sendMessage(
-        chatId,
-        {
-          text: box("Auto-Aprobe 10x", [
-            "Estado: ACTIVADO ✅",
-            "Disparador: Al juntar 10 solicitudes",
-            `Destino: ${db[chatId].link}`,
-            `Mensaje oculto: ${db[chatId].text}`
-          ])
-        },
-        { quoted: msg }
-      );
+      return sock.sendMessage(chatId, { text: statusNotice("on", "autoaprobe") }, { quoted: msg });
     }
 
     if (sub === "now" || sub === "forzar") {

@@ -1,4 +1,4 @@
-import { box, getGroupRoles, isOwner, readDB, writeDB, safeKickAndClean, unwrapMessage } from "../lib/security2026.js";
+import { statusNotice, getGroupRoles, isOwner, readDB, writeDB, safeKickAndClean, unwrapMessage } from "../lib/security2026.js";
 
 const tracker = new Map();
 const WINDOW_MS = 12000;      // Ventana de 12 segundos para detectar repeticion
@@ -46,22 +46,14 @@ export default {
     if (opt === "on") {
       db[chatId] = true;
       writeDB("antispam.json", db);
-      return sock.sendMessage(
-        chatId,
-        { text: box("Anti-Spam", ["Estado: ACTIVADO ✅", "Filtro: Repeticion exacta (4x mismo sticker o texto) y trabas."]) },
-        { quoted: msg }
-      );
+      return sock.sendMessage(chatId, { text: statusNotice("on", "antispam") }, { quoted: msg });
     }
     if (opt === "off") {
       db[chatId] = false;
       writeDB("antispam.json", db);
-      return sock.sendMessage(chatId, { text: box("Anti-Spam", ["Estado: DESACTIVADO ❌"]) }, { quoted: msg });
+      return sock.sendMessage(chatId, { text: statusNotice("off", "antispam") }, { quoted: msg });
     }
-    return sock.sendMessage(
-      chatId,
-      { text: box("Anti-Spam", ["Uso: !antispam on / off", `Actual: ${db[chatId] ? "ON" : "OFF"}`]) },
-      { quoted: msg }
-    );
+    return sock.sendMessage(chatId, { text: statusNotice(db[chatId] ? "state_on" : "state_off", "antispam", "en este grupo") }, { quoted: msg });
   },
 
   async onMessage(sock, msg, { chatId, sender, text }) {
