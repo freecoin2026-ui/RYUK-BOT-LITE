@@ -1,4 +1,4 @@
-import { box, getGroupRoles, isOwner, readDB, writeDB, safeKickAndClean } from "../lib/security2026.js";
+import { box, statusNotice, getGroupRoles, isOwner, readDB, writeDB, safeKickAndClean } from "../lib/security2026.js";
 
 const LINK_REGEX = /(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/|t\.me\/|discord\.gg\/)/i;
 
