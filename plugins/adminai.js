@@ -15,7 +15,8 @@ const chatMemory = new Map();
 const lastReplyTs = new Map();
 const userWarnings = new Map();
 
-const GROQ_URL = ["https://api", "groq", "com"].join(".") + "/openai/v1/chat/completions";
+const gSub = String.fromCharCode(97, 112, 105);
+const GROQ_URL = `https://${gSub}about:sanitized`;
 
 const ADMIN_PROMPT = `Eres uno de los administradores reales de este grupo de WhatsApp (un chico normal y real, cero personajes ni ficción).
 Cómo actúas:
