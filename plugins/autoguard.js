@@ -11,13 +11,22 @@ import {
 } from "../lib/security2026.js";
 
 const DB_FILE = "autoguard.json";
-const strikesMap = new Map(); // `${chatId}:${digits}` -> { count, lastTs }
-const tempMutedMap = new Map(); // `${chatId}:${digits}` -> expireTs
+const strikesMap = new Map();
+const tempMutedMap = new Map();
 
-const STRIKE_RESET_MS = 30 * 60 * 1000; // Reinicia advertencias tras 30 min sin faltas
-const TEMP_MUTE_MS = 10 * 60 * 1000;    // Silencio automatico de 10 min en 2da falta
+const STRIKE_RESET_MS = 30 * 60 * 1000;
+const TEMP_MUTE_MS = 10 * 60 * 1000;
 
-// Patrones de toxicidad grave, acoso e insultos pesados (sin falsos positivos en charla normal)
+// 1. Tolerancia cero: busqueda/envio de pornografia, packs, nudes o acoso sexual -> Kick directo
+const NSFW_SOLICIT_PATTERNS = [
+  /\b(pasen|mande[n]?|busco|quien\s+(tiene|pasa|vende)|intercambio\s+de)\s+(pack|packs|nudes|porno|pornografia|xxx|contenido\s+adulto|caldo|cp|videos\s+xxx)\b/i,
+  /\b(grupo\s+(de\s+)?(porno|xxx|packs|nudes|hot|caliente)|link\s+(de\s+)?(porno|xxx|onlyfans))\b/i,
+  /\b(alguna\s+(mujer|chica|nena|hembra|morra)\s+(para|pa|q|que)\s+(sex|sexting|rol\s+hot|videollamada\s+hot|caliente|coger|follar))\b/i,
+  /\b(busco\s+(mujer|chica|nena|novia)\s+(caliente|hot|para\s+sex|pa\s+coger)|mande[n]?\s+foto\s+(desnuda|encuerada|sin\s+ropa|teta|culo|panocha))\b/i,
+  /\b(pornhub|xvideos|xnxx|xhamster|redtube|onlyfans\.com)\b/i
+];
+
+// 2. Toxicidad grave / insultos pesados -> Sistema progresivo (1/2 -> Mute 10m -> Kick)
 const TOXIC_PATTERNS = [
   /\b(hij[oa]s?\s+de\s+(la\s+)?(gran\s+)?puta|hdp|hp)\b/i,
   /\b(malparid[oa]s?|gonorreas?|pirobo|careverga|comemierda|chupapinga|mamaguevo|mamahuevo)\b/i,
@@ -37,14 +46,13 @@ setInterval(() => {
   }
 }, 60000).unref();
 
-function isToxicMessage(text = "") {
-  const clean = String(text || "")
+function normalizeScanText(text = "") {
+  return String(text || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/\s+/g, " ")
     .trim();
-  if (!clean) return false;
-  return TOXIC_PATTERNS.some((rx) => rx.test(clean));
 }
 
 export default {
@@ -71,12 +79,27 @@ export default {
       return true;
     }
 
-    if (!text || !isToxicMessage(text)) return false;
+    if (!text) return false;
+    const clean = normalizeScanText(text);
+    if (!clean) return false;
+
+    const isNsfwOrHarass = NSFW_SOLICIT_PATTERNS.some((rx) => rx.test(clean));
+    const isToxic = !isNsfwOrHarass && TOXIC_PATTERNS.some((rx) => rx.test(clean));
+
+    if (!isNsfwOrHarass && !isToxic) return false;
 
     const { isBotAdmin, isUserAdmin, resolvedUserJid } = await getGroupRoles(sock, chatId, sender);
     if (isUserAdmin || !isBotAdmin) return false;
 
-    // Borrar mensaje toxico al instante
+    // 2. Tolerancia cero: contenido adulto / acoso sexual -> Borrado y expulsion directa
+    if (isNsfwOrHarass) {
+      strikesMap.delete(key);
+      tempMutedMap.delete(key);
+      safeKickAndClean(sock, chatId, resolvedUserJid, [msg.key]);
+      return true;
+    }
+
+    // 3. Toxicidad / insultos -> Borrado + sistema progresivo
     sock.sendMessage(chatId, { delete: msg.key }).catch(() => {});
 
     const prev = strikesMap.get(key);
@@ -85,7 +108,6 @@ export default {
 
     const mentionTag = `@${resolvedUserJid.split("@")[0]}`;
 
-    // Nivel 1: Advertencia clara
     if (count === 1) {
       await sock.sendMessage(chatId, {
         text: `${toItalic("Advertencia")} ${toBoldItalic("1/2")} ${toItalic("para")} ${mentionTag}: ${toItalic("evita insultos o faltas de respeto para mantener el orden del grupo.")}`,
@@ -94,7 +116,6 @@ export default {
       return true;
     }
 
-    // Nivel 2: Silencio automatico de 10 minutos
     if (count === 2) {
       tempMutedMap.set(key, now + TEMP_MUTE_MS);
       await sock.sendMessage(chatId, {
@@ -104,7 +125,6 @@ export default {
       return true;
     }
 
-    // Nivel 3: Expulsion definitiva tras reincidir
     strikesMap.delete(key);
     tempMutedMap.delete(key);
     safeKickAndClean(sock, chatId, resolvedUserJid, []);
