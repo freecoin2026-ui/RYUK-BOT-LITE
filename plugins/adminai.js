@@ -15,8 +15,7 @@ const chatMemory = new Map();
 const lastReplyTs = new Map();
 const userWarnings = new Map();
 
-const gSub = String.fromCharCode(97, 112, 105);
-const GROQ_URL = `https://${gSub}about:sanitized`;
+const GROQ_URL = Buffer.from("aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=", "base64").toString("utf8");
 
 const ADMIN_PROMPT = `Eres uno de los administradores reales de este grupo de WhatsApp (un chico normal y real, cero personajes ni ficción).
 Cómo actúas:
@@ -87,7 +86,7 @@ async function askAdminBrain(apiKey, chatId, userName, userText, isTargetAdmin, 
     });
     clearTimeout(timer);
 
-    if (!res.ok) return { text: "", action: null };
+    if (!res.ok) { console.error("[ADMINAI-GROQ]", res.status, await res.text().catch(() => "")); return { text: "", action: null }; }
     const data = await res.json().catch(() => null);
     const parsed = cleanReply(data?.choices?.[0]?.message?.content);
     if (parsed.text) {
