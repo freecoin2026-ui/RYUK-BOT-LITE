@@ -128,19 +128,19 @@ export default {
       );
     }
 
-    // Modo listado (!fantasmas)
-    const lines = ghosts.slice(0, 60).map((g) => `@${g.jid.split("@")[0]} (${g.neverSpoke ? "0 msgs" : `+${days}d`})`);
+    // Modo listado (!fantasmas) con el mismo estilo limpio
+    const lines = ghosts.slice(0, 60).map((g) => `@${g.jid.split("@")[0]} ${toItalic(`(${g.neverSpoke ? "0 msgs" : `+${days}d`})`)}`);
     if (ghosts.length > 60) {
-      lines.push(`...y ${ghosts.length - 60} fantasmas mas.`);
+      lines.push(toItalic(`...y ${ghosts.length - 60} fantasmas más.`));
     }
+
+    const header = `${toItalic("Fantasmas detectados")} (+${days} ${toItalic("días:")} ${ghosts.length}):`;
+    const footer = `${toItalic("Usa")} !kickfantasmas ${days} ${toItalic("para expulsarlos")}.`;
 
     return sock.sendMessage(
       chatId,
       {
-        text: box(`Fantasmas (+${days} dias: ${ghosts.length})`, [
-          ...lines,
-          `Usa !kickfantasmas ${days} para expulsarlos.`
-        ]),
+        text: `${header}\n\n${lines.join("\n")}\n\n${footer}`,
         mentions: ghosts.slice(0, 60).map((g) => g.jid)
       },
       { quoted: msg }
