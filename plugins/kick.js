@@ -1,4 +1,4 @@
-import { box, getGroupRoles, isOwner, unwrapMessage } from "../lib/security2026.js";
+import { box, getGroupRoles, isOwner, unwrapMessage, toItalic } from "../lib/security2026.js";
 
 export default {
   command: "kick",
@@ -23,6 +23,15 @@ export default {
     }
 
     await sock.groupParticipantsUpdate(chatId, [target], "remove").catch(() => {});
-    
+
+    const userTag = target.split("@")[0];
+    return sock.sendMessage(
+      chatId,
+      {
+        text: `${toItalic("Se expulsó a")} @${userTag} ${toItalic("de este grupo")}.`,
+        mentions: [target]
+      },
+      { quoted: msg }
+    );
   }
 };

@@ -5,14 +5,14 @@ import {
   isOwner,
   readDB,
   writeDB,
-  safeKickAndClean
+  safeKickAndClean,
+  toItalic
 } from "../lib/security2026.js";
 
 const DB_FILE = "activity.json";
 const DEFAULT_DAYS = 7;
 let dirty = false;
 
-// Guarda en disco cada 15s solo si hubo actividad nueva (protege almacenamiento)
 setInterval(() => {
   if (!dirty) return;
   dirty = false;
@@ -52,7 +52,6 @@ async function findGhosts(sock, chatId, days) {
     const dPhone = cleanDigits(p.phoneNumber || "");
     const dLid = cleanDigits(p.lid || "");
 
-    // Nunca incluir al Owner ni al propio bot
     if (isOwner(pId) || isOwner(dPhone) || isOwner(dLid)) continue;
     if ((botId && (dId === botId || dPhone === botId || dLid === botId)) ||
         (botLid && (dId === botLid || dPhone === botLid || dLid === botLid))) {
@@ -100,7 +99,7 @@ export default {
     if (!ghosts.length) {
       return sock.sendMessage(
         chatId,
-        { text: box("Fantasmas", [`No hay miembros inactivos (+${days} dias).`]) },
+        { text: `${toItalic(`No hay miembros inactivos (+${days} días) en este grupo`)}.` },
         { quoted: msg }
       );
     }
@@ -123,10 +122,7 @@ export default {
       return sock.sendMessage(
         chatId,
         {
-          text: box("Limpieza de Fantasmas", [
-            `Inactivos (+${days} dias): ${ghosts.length}`,
-            "Accion: Expulsion en cola segura iniciada."
-          ])
+          text: `${toItalic("Se inició la expulsión de")} ${ghosts.length} ${toItalic(`fantasmas (+${days} días) en este grupo`)}.`
         },
         { quoted: msg }
       );
