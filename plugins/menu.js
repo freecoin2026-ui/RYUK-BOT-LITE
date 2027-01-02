@@ -1,6 +1,23 @@
 import fs from "node:fs";
 import { toItalic, toBoldItalic } from "../lib/security2026.js";
 
+let _cachedRyukThumb = null;
+async function getVerticalRyukThumb(sock) {
+  if (_cachedRyukThumb) return _cachedRyukThumb;
+  const { prepareWAMessageMedia } = await import("@whiskeysockets/baileys");
+  const imgBuf = fs.readFileSync("assets/ryuk.jpg");
+  const media = await prepareWAMessageMedia(
+    { image: imgBuf },
+    { upload: sock.waUploadToServer, mediaTypeOverride: "thumbnail-link" }
+  );
+  if (media?.imageMessage) {
+    media.imageMessage.height = 1280;
+    media.imageMessage.width = 720;
+    _cachedRyukThumb = media.imageMessage;
+  }
+  return _cachedRyukThumb;
+}
+
 export default {
   command: "menu",
   aliases: ["help", "ryuk"],
@@ -39,29 +56,29 @@ export default {
     ].join("\n");
 
     const fullText = `${header}\n\n${security}\n\n${moderation}\n\n${stickers}`;
-    const imgBuf = fs.existsSync("assets/ryuk.jpg") ? fs.readFileSync("assets/ryuk.jpg") : undefined;
 
-    await sock.sendMessage(
-      chatId,
-      {
-        text: fullText,
-        contextInfo: {
-          mentionedJid: [sender],
-          ...(imgBuf
-            ? {
-                externalAdReply: {
-                  title: "AevumBefehlshaber",
-                  body: "© All rights reserved",
-                  mediaType: 1,
-                  renderLargerThumbnail: true,
-                  thumbnail: imgBuf,
-                  sourceUrl: linkUrl
-                }
-              }
-            : {})
-        }
-      },
-      { quoted: msg }
-    );
+    try {
+      const hqThumb = fs.existsSync("assets/ryuk.jpg") ? await getVerticalRyukThumb(sock) : undefined;
+      const smallThumb = fs.existsSync("assets/ryuk_vthumb.jpg") ? fs.readFileSync("assets/ryuk_vthumb.jpg") : undefined;
+      await sock.sendMessage(
+        chatId,
+        {
+          text: fullText,
+          mentions: [sender],
+          linkPreview: {
+            "canonical-url": linkUrl,
+            "matched-text": linkUrl,
+            title: "AevumBefehlshaber",
+            description: "© All rights reserved",
+            previewType: 0,
+            ...(smallThumb ? { jpegThumbnail: smallThumb } : {}),
+            ...(hqThumb ? { highQualityThumbnail: hqThumb } : {})
+          }
+        },
+        { quoted: msg }
+      );
+    } catch {
+      await sock.sendMessage(chatId, { text: fullText, mentions: [sender] }, { quoted: msg });
+    }
   }
 };
