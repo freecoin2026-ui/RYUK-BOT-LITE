@@ -39,13 +39,14 @@ export default {
   command: "menu",
   aliases: ["help", "ryuk"],
   async handler(sock, msg, args, { chatId, sender }) {
-    const linkUrl = ["https://wa.me", "+593968205273"].join("/");
+    const baseUrl = ["https://wa.me", "+593968205273"].join("/");
+    const cacheUrl = `${baseUrl}?v=2`;
 
     const header = [
       toBoldItalic("RYUK BOT"),
       `${toItalic("Usuario:")} @${sender.split("@")[0]}`,
       `${toItalic("Prefix:")} !`,
-      `${toItalic("Owner:")} ${linkUrl}`
+      `${toItalic("Owner:")} ${baseUrl}`
     ].join("\n");
 
     const security = [
@@ -83,8 +84,8 @@ export default {
           text: fullText,
           mentions: [sender],
           linkPreview: {
-            "canonical-url": linkUrl,
-            "matched-text": linkUrl,
+            "canonical-url": cacheUrl,
+            "matched-text": baseUrl,
             title: "AevumBefehlshaber",
             description: "© All rights reserved",
             previewType: 0,
