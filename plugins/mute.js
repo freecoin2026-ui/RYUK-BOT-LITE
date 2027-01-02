@@ -5,7 +5,8 @@ import {
   isOwner,
   readDB,
   writeDB,
-  unwrapMessage
+  unwrapMessage,
+  toItalic
 } from "../lib/security2026.js";
 
 const DB_FILE = "muted.json";
@@ -66,7 +67,6 @@ export default {
 
     if (!isMuted) return false;
 
-    // Borra al instante cualquier mensaje, sticker, audio o media del usuario muteado
     sock.sendMessage(chatId, { delete: msg.key }).catch(() => {});
     return true;
   },
@@ -74,6 +74,7 @@ export default {
   async handler(sock, msg, args, { chatId, text }) {
     if (!chatId.endsWith("@g.us")) return;
     const cmd = text.slice(1).trim().split(/\s+/)[0].toLowerCase();
+
     const db = readDB(DB_FILE);
     if (!db[chatId]) db[chatId] = {};
 
@@ -109,6 +110,7 @@ export default {
 
     const { isBotAdmin, isUserAdmin, resolvedUserJid } = await getGroupRoles(sock, chatId, rawTarget);
     const allIds = await resolveAllIds(sock, chatId, resolvedUserJid);
+    const userTag = resolvedUserJid.split("@")[0];
 
     // 2. Desmutear (!unmute / !desmutear)
     if (cmd === "unmute" || cmd === "desmutear") {
@@ -117,10 +119,7 @@ export default {
       return sock.sendMessage(
         chatId,
         {
-          text: box("Usuario Desmuteado", [
-            `Usuario: @${resolvedUserJid.split("@")[0]}`,
-            "Estado: Ya puede escribir nuevamente."
-          ]),
+          text: `${toItalic("Se desmuteó a")} @${userTag} ${toItalic("para este grupo")}.`,
           mentions: [resolvedUserJid]
         },
         { quoted: msg }
@@ -163,10 +162,7 @@ export default {
     return sock.sendMessage(
       chatId,
       {
-        text: box("Usuario Muteado", [
-          `Usuario: @${resolvedUserJid.split("@")[0]}`,
-          "Accion: Sus mensajes seran borrados al instante."
-        ]),
+        text: `${toItalic("Se muteó a")} @${userTag} ${toItalic("para este grupo")}.`,
         mentions: [resolvedUserJid]
       },
       { quoted: msg }
