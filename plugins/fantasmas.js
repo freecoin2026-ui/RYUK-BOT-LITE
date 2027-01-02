@@ -110,7 +110,7 @@ export default {
       if (!isBotAdmin) {
         return sock.sendMessage(
           chatId,
-          { text: box("Kick Fantasmas", ["Necesito ser administrador del grupo para expulsar."]) },
+          { text: ["Necesito ser administrador del grupo para expulsar."].map(l => toItalic(l)).join("\n") },
           { quoted: msg }
         );
       }

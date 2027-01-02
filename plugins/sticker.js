@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import { box, unwrapMessage } from "../lib/security2026.js";
+import { box, unwrapMessage, toItalic } from "../lib/security2026.js";
 
 const execFileAsync = promisify(execFile);
 const stickerCooldown = new Map();
@@ -78,7 +78,7 @@ export default {
     if (!mediaNode || !mediaType) {
       return sock.sendMessage(
         chatId,
-        { text: box("Sticker", ["Responde a una imagen o video corto con !s"]) },
+        { text: ["Responde a una imagen o video corto con !s"].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       );
     }
@@ -86,7 +86,7 @@ export default {
     if (mediaType === "video" && Number(mediaNode.seconds || 0) > 10) {
       return sock.sendMessage(
         chatId,
-        { text: box("Sticker", ["El video debe durar maximo 10 segundos."]) },
+        { text: ["El video debe durar maximo 10 segundos."].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       );
     }
@@ -123,7 +123,7 @@ export default {
       console.error("[STICKER-ERR]", e?.message || e);
       await sock.sendMessage(
         chatId,
-        { text: box("Sticker", ["No se pudo procesar el archivo. Intenta con otra imagen o video corto."]) },
+        { text: ["No se pudo procesar el archivo. Intenta con otra imagen o video corto."].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       ).catch(() => {});
     } finally {

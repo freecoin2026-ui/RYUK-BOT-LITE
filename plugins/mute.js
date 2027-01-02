@@ -84,7 +84,7 @@ export default {
       if (!entries.length) {
         return sock.sendMessage(
           chatId,
-          { text: box("Muteados", ["No hay usuarios muteados en este grupo."]) },
+          { text: ["No hay usuarios muteados en este grupo."].map(l => toItalic(l)).join("\n") },
           { quoted: msg }
         );
       }
@@ -92,7 +92,7 @@ export default {
       return sock.sendMessage(
         chatId,
         {
-          text: box(`Muteados (${entries.length})`, list),
+          text: `${toItalic("Muteados en este grupo")} (${entries.length}):\n\n${list.join("\n")}`,
           mentions: entries.map(([, info]) => info.jid)
         },
         { quoted: msg }
@@ -103,7 +103,7 @@ export default {
     if (!rawTarget) {
       return sock.sendMessage(
         chatId,
-        { text: box("Mute", ["Menciona a un usuario o responde a su mensaje.", "Uso: !mute @usuario | !unmute @usuario"]) },
+        { text: ["Menciona a un usuario o responde a su mensaje.", "Uso: !mute @usuario | !unmute @usuario"].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       );
     }
@@ -139,7 +139,7 @@ export default {
     ) {
       return sock.sendMessage(
         chatId,
-        { text: box("Mute", ["No se puede mutear al Owner, a un admin ni al bot."]) },
+        { text: ["No se puede mutear al Owner, a un admin ni al bot."].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       );
     }
@@ -147,7 +147,7 @@ export default {
     if (!isBotAdmin) {
       return sock.sendMessage(
         chatId,
-        { text: box("Mute", ["Necesito ser administrador del grupo para borrar mensajes."]) },
+        { text: ["Necesito ser administrador del grupo para borrar mensajes."].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       );
     }

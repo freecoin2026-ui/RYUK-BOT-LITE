@@ -8,7 +8,7 @@ export default {
     const { isBotAdmin, isUserAdmin } = await getGroupRoles(sock, chatId, sender);
     if (!isUserAdmin) return;
     if (!isBotAdmin) {
-      return sock.sendMessage(chatId, { text: box("Kick", ["Necesito ser administrador del grupo para expulsar."]) }, { quoted: msg });
+      return sock.sendMessage(chatId, { text: ["Necesito ser administrador del grupo para expulsar."].map(l => toItalic(l)).join("\n") }, { quoted: msg });
     }
 
     const u = unwrapMessage(msg.message);
@@ -16,10 +16,10 @@ export default {
     const target = ctx.mentionedJid?.[0] || ctx.participant || (args[0] ? `${args[0].replace(/\D/g, "")}@s.whatsapp.net` : null);
 
     if (!target) {
-      return sock.sendMessage(chatId, { text: box("Kick", ["Menciona a un usuario o responde a su mensaje.", "Ejemplo: !kick @usuario"]) }, { quoted: msg });
+      return sock.sendMessage(chatId, { text: ["Menciona a un usuario o responde a su mensaje.", "Ejemplo: !kick @usuario"].map(l => toItalic(l)).join("\n") }, { quoted: msg });
     }
     if (isOwner(target)) {
-      return sock.sendMessage(chatId, { text: box("Kick", ["No se puede expulsar al Owner."]) }, { quoted: msg });
+      return sock.sendMessage(chatId, { text: ["No se puede expulsar al Owner."].map(l => toItalic(l)).join("\n") }, { quoted: msg });
     }
 
     await sock.groupParticipantsUpdate(chatId, [target], "remove").catch(() => {});

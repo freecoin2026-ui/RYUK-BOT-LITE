@@ -10,7 +10,7 @@ import {
   prepareWAMessageMedia,
   generateWAMessageFromContent
 } from "@whiskeysockets/baileys";
-import { box, unwrapMessage } from "../lib/security2026.js";
+import { box, unwrapMessage, toItalic } from "../lib/security2026.js";
 
 const execFileAsync = promisify(execFile);
 const tmpDir = os.tmpdir();
@@ -215,7 +215,7 @@ export default {
     if (!stickerMsg) {
       return sock.sendMessage(
         chatId,
-        { text: box("Watermark Sticker", ["Responde a un sticker (normal o con sonido) usando !wm", "Opcional: !wm Pack | Autor"]) },
+        { text: ["Responde a un sticker (normal o con sonido) usando !wm", "Opcional: !wm Pack | Autor"].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       );
     }
@@ -252,7 +252,7 @@ export default {
         await sock.sendMessage(chatId, { react: { text: "⚠️", key: msg.key } }).catch(() => {});
         return sock.sendMessage(
           chatId,
-          { text: box("Sticker Lottie", ["Este es un sticker vectorial nativo de WhatsApp (Lottie).", "No se puede editar su marca de agua; funciona con stickers WebP normales, animados o con sonido."]) },
+          { text: ["Este es un sticker vectorial nativo de WhatsApp (Lottie).", "No se puede editar su marca de agua; funciona con stickers WebP normales, animados o con sonido."].map(l => toItalic(l)).join("\n") },
           { quoted: msg }
         );
       }
@@ -277,7 +277,7 @@ export default {
       await sock.sendMessage(chatId, { react: { text: "❌", key: msg.key } }).catch(() => {});
       await sock.sendMessage(
         chatId,
-        { text: box("Error WM", [e?.message || "No se pudo robar el sticker."]) },
+        { text: [e?.message || "No se pudo robar el sticker."].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       ).catch(() => {});
     }

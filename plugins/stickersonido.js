@@ -11,7 +11,7 @@ import {
   prepareWAMessageMedia,
   generateWAMessageFromContent
 } from "@whiskeysockets/baileys";
-import { box, unwrapMessage } from "../lib/security2026.js";
+import { box, unwrapMessage, toItalic } from "../lib/security2026.js";
 
 const execFileAsync = promisify(execFile);
 const tmpDir = os.tmpdir();
@@ -275,11 +275,9 @@ export default {
       return sock.sendMessage(
         chatId,
         {
-          text: box("Sticker con Sonido", [
-            "Responde o envia un video con audio usando !ss",
+          text: ["Responde o envia un video con audio usando !ss",
             "Efectos: ardilla | grave | bass | robot | nightcore | slow",
-            "Ejemplo: !ss ardilla"
-          ])
+            "Ejemplo: !ss ardilla"].map(l => toItalic(l)).join("\n")
         },
         { quoted: msg }
       );
@@ -288,7 +286,7 @@ export default {
     if (activeJobs >= 2) {
       return sock.sendMessage(
         chatId,
-        { text: box("Cola Ocupada", ["Hay 2 stickers con sonido procesandose ahora mismo. Intenta en unos segundos."]) },
+        { text: ["Hay 2 stickers con sonido procesandose ahora mismo. Intenta en unos segundos."].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       );
     }
@@ -334,7 +332,7 @@ export default {
       await sock.sendMessage(chatId, { react: { text: "❌", key: msg.key } }).catch(() => {});
       await sock.sendMessage(
         chatId,
-        { text: box("Error Sticker Sonido", [error?.message || "No se pudo procesar el video."]) },
+        { text: [error?.message || "No se pudo procesar el video."].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       ).catch(() => {});
     } finally {

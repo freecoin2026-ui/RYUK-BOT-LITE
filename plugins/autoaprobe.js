@@ -1,4 +1,4 @@
-import { box, statusNotice, getGroupRoles, readDB, writeDB } from "../lib/security2026.js";
+import { box, statusNotice, getGroupRoles, readDB, writeDB, toItalic } from "../lib/security2026.js";
 
 const DB_FILE = "autoaprobe.json";
 const MIN_REQUESTS = 10;
@@ -116,10 +116,8 @@ export default {
         return sock.sendMessage(
           chatId,
           {
-            text: box("Auto-Aprobe 10x", [
-              "Falta el enlace del grupo destino.",
-              "Uso: !autoaprobe on https://whatsapp.com... Entren aquí estamos activos full ahora"
-            ])
+            text: ["Falta el enlace del grupo destino.",
+              "Uso: !autoaprobe on https://whatsapp.com... Entren aquí estamos activos full ahora"].map(l => toItalic(l)).join("\n")
           },
           { quoted: msg }
         );
@@ -136,7 +134,7 @@ export default {
       processGroupQueue(sock, chatId).catch(() => {});
       return sock.sendMessage(
         chatId,
-        { text: box("Auto-Aprobe 10x", ["Revisando cola de solicitudes ahora..."]) },
+        { text: ["Revisando cola de solicitudes ahora..."].map(l => toItalic(l)).join("\n") },
         { quoted: msg }
       );
     }
@@ -144,13 +142,11 @@ export default {
     return sock.sendMessage(
       chatId,
       {
-        text: box("Auto-Aprobe 10x", [
-          `Estado: ${db[chatId].enabled ? "ON ✅" : "OFF ❌"}`,
+        text: [`Estado: ${db[chatId].enabled ? "ON ✅" : "OFF ❌"}`,
           `Enlace: ${db[chatId].link || "No configurado"}`,
           `Mensaje: ${db[chatId].text}`,
           "Activar: !autoaprobe on <enlace> [mensaje]",
-          "Apagar: !autoaprobe off"
-        ])
+          "Apagar: !autoaprobe off"].map(l => toItalic(l)).join("\n")
       },
       { quoted: msg }
     );
