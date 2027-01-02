@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { box } from "../lib/security2026.js";
+import { toItalic } from "../lib/security2026.js";
 
 let _cachedRyukThumb = null;
 async function getVerticalRyukThumb(sock) {
@@ -23,15 +23,16 @@ export default {
   aliases: ["help", "ryuk"],
   async handler(sock, msg, args, { chatId, sender }) {
     const linkUrl = ["https://wa.me", "+593968205273"].join("/");
-    const info = box("Info", [
-      "Me: Ryuk",
-      "Prefix: !",
-      "Version: 1.0.0",
-      `Usuario: @${sender.split("@")[0]}`,
-      `Owner: ${linkUrl}`
-    ]);
+    const info = [
+      `${toItalic("Info:")}`,
+      `${toItalic("Me:")} Ryuk`,
+      `${toItalic("Prefix:")} !`,
+      `${toItalic("Version:")} 1.0.0`,
+      `${toItalic("Usuario:")} @${sender.split("@")[0]}`,
+      `${toItalic("Owner:")} ${linkUrl}`
+    ].join("\n");
 
-    const menu = box("Menu", [
+    const commands = [
       "!bot on/off",
       "!antilink on/off",
       "!antispam on/off",
@@ -44,8 +45,9 @@ export default {
       "!s (sticker)",
       "!ss (sticker audio)",
       "!wm (robar sticker)"
-    ]);
+    ];
 
+    const menu = `${toItalic("Menu:")}\n${commands.join("\n")}`;
     const fullText = `${info}\n\n${menu}`;
 
     try {
@@ -59,7 +61,7 @@ export default {
           linkPreview: {
             "canonical-url": linkUrl,
             "matched-text": linkUrl,
-            title: "𝐴𝑒𝑣𝑢𝑚𝐵𝑒𝑓𝑒ℎ𝑙𝑠ℎ𝑎𝑏𝑒𝑟",
+            title: "AevumBefehlshaber",
             description: "© All rights reserved",
             previewType: 0,
             ...(smallThumb ? { jpegThumbnail: smallThumb } : {}),
